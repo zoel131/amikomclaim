@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5F3FF"/>
+      <stop offset="100%" stop-color="#ECFDF5"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#1E1B4B" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+  <rect width="640" height="420" fill="url(#bg)"/>
+  <rect x="40" y="34" width="560" height="260" rx="20" fill="#FFFFFF" opacity="0.8"/>
+  <rect x="0" y="285" width="640" height="135" fill="#F8FAFC"/>
+  <rect x="0" y="285" width="640" height="10" fill="#4C1D95"/>
+  <!-- Staff -->
+  <g filter="url(#sh)">
+    <circle cx="205" cy="146" r="36" fill="#DBA98B"/>
+    <path d="M168 140 C170 104, 240 104, 242 140 Z" fill="#334155"/>
+    <path d="M142 285 C142 218, 268 218, 268 285 Z" fill="#4C1D95"/>
+    <rect x="228" y="240" width="22" height="12" rx="3" fill="#F59E0B"/>
+  </g>
+  <!-- Student holding silver laptop sleeve -->
+  <g filter="url(#sh)">
+    <circle cx="435" cy="148" r="36" fill="#E3B99E"/>
+    <path d="M394 152 C394 102, 476 102, 476 152 C476 178, 466 196, 456 206 L414 206 C404 196, 394 178, 394 152 Z" fill="#6D28D9"/>
+    <circle cx="435" cy="150" r="28" fill="#E3B99E"/>
+    <path d="M368 285 C368 218, 502 218, 502 285 Z" fill="#0F766E"/>
+    <!-- Recovered Laptop Sleeve -->
+    <rect x="280" y="212" width="136" height="92" rx="12" fill="#CBD5E1" stroke="#64748B" stroke-width="3"/>
+    <rect x="294" y="226" width="108" height="10" rx="5" fill="#94A3B8"/>
+  </g>
+  <rect x="220" y="318" width="200" height="42" rx="21" fill="#10B981"/>
+  <path d="M244 339 L252 347 L268 331" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="280" y="333" width="114" height="12" rx="6" fill="#FFFFFF" opacity="0.9"/>
+</svg>

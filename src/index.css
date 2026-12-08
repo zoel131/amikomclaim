@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --color-amikom-950: #2e1065;
+  --color-amikom-900: #4c1d95;
+  --color-amikom-800: #5b21b6;
+  --color-amikom-700: #6d28d9;
+  --color-amikom-600: #7c3aed;
+  --color-amikom-100: #ede9fe;
+  --color-amikom-50: #f5f3ff;
+  --color-gold-500: #f59e0b;
+  --color-gold-600: #d97706;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+}
