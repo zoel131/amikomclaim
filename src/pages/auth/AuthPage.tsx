@@ -35,7 +35,6 @@ export const AuthPage: React.FC = () => {
   const [regNama, setRegNama] = useState('');
   const [regNim, setRegNim] = useState('');
   const [regEmail, setRegEmail] = useState('');
-  const [regTelp, setRegTelp] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regError, setRegError] = useState('');
 
@@ -73,7 +72,6 @@ export const AuthPage: React.FC = () => {
         nama: regNama,
         nim: regNim,
         email: regEmail,
-        noTelepon: regTelp,
         password: regPassword,
       });
       setAuthLoading(false);
@@ -211,7 +209,7 @@ export const AuthPage: React.FC = () => {
 
             <p className="mt-2 text-center text-[11px] text-slate-500">
               {googleConfigured
-                ? 'OAuth Google aktif dan diverifikasi oleh server (/api/auth/google). Setelah masuk pertama kali, lengkapi identitas kampus & kontak.'
+                ? 'OAuth Google aktif dan diverifikasi oleh server (/api/auth/google). Setelah masuk pertama kali, lengkapi identitas kampus Anda.'
                 : 'OAuth Google memerlukan konfigurasi VITE_GOOGLE_CLIENT_ID & GOOGLE_CLIENT_ID pada environment (lihat GOOGLE_AUTH_SETUP.md).'}
             </p>
 
@@ -308,7 +306,7 @@ export const AuthPage: React.FC = () => {
                 </h1>
                 <p className="mt-1 text-sm text-slate-600">
                   Registrasi mandiri untuk akun User (BR-06). Jika memakai Google, data
-                  identitas kampus &amp; kontak dilengkapi setelah login Google.
+                  identitas kampus dilengkapi setelah login Google.
                 </p>
               </div>
 
@@ -347,33 +345,18 @@ export const AuthPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold text-slate-700">
-                    Email User (Unik)
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={regEmail}
-                    onChange={(e) => setRegEmail(e.target.value)}
-                    placeholder="nama@students.amikom.ac.id"
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold text-slate-700">
-                    Nomor Telepon (Privat)
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={regTelp}
-                    onChange={(e) => setRegTelp(e.target.value)}
-                    placeholder="08xxxxxxxxxx"
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none"
-                  />
-                </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Email User (Unik)
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={regEmail}
+                  onChange={(e) => setRegEmail(e.target.value)}
+                  placeholder="nama@students.amikom.ac.id"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none"
+                />
               </div>
 
               <div>

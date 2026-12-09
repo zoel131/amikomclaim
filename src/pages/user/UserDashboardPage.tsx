@@ -340,11 +340,10 @@ export const UserDashboardPage: React.FC = () => {
 
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700">
-                  Nomor Telepon (Privat) *
+                  Nomor Telepon (Opsional / Privat)
                 </label>
                 <input
                   type="tel"
-                  required
                   value={noTelepon}
                   onChange={(e) => setNoTelepon(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none"

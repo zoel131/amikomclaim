@@ -108,7 +108,7 @@ export interface RegisterUserInput {
   nama: string;
   nim: string;
   email: string;
-  noTelepon: string;
+  noTelepon?: string;
   password: string;
 }
 
@@ -163,8 +163,8 @@ interface AppContextValue {
   login: (email: string, password: string) => { ok: boolean; error?: string };
   registerUser: (input: RegisterUserInput) => { ok: boolean; error?: string };
   completeGoogleLogin: (payload: GoogleUserPayload) => { needsProfile: boolean };
-  completeUserProfile: (input: { nama: string; nim: string; noTelepon: string }) => { ok: boolean; error?: string };
-  updateUserProfile: (input: { nama: string; nim: string; noTelepon: string }) => { ok: boolean; error?: string };
+  completeUserProfile: (input: { nama: string; nim: string; noTelepon?: string }) => { ok: boolean; error?: string };
+  updateUserProfile: (input: { nama: string; nim: string; noTelepon?: string }) => { ok: boolean; error?: string };
   logout: () => void;
   startClaimFlow: (barangId: string) => void;
   startChatFlow: (barangId: string, klaimId?: string) => void;
@@ -422,7 +422,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       !input.nama.trim() ||
       !nimClean ||
       !emailClean ||
-      !input.noTelepon.trim() ||
       input.password.length < 6
     ) {
       return {
@@ -441,7 +440,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       nama: input.nama.trim(),
       nim: nimClean,
       email: emailClean,
-      noTelepon: input.noTelepon.trim(),
+      noTelepon: input.noTelepon?.trim() ?? '',
       password: input.password,
       peran: 'mahasiswa',
       aktif: true,
@@ -479,13 +478,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setCurrentUserId(updatedUser.id);
       const needsProfile =
         updatedUser.peran === 'mahasiswa' &&
-        (!updatedUser.nim?.trim() || !updatedUser.noTelepon?.trim() || updatedUser.profilLengkap === false);
+        (!updatedUser.nim?.trim() || updatedUser.profilLengkap === false);
       if (needsProfile) {
         setRoute('lengkapi-profil');
         pushToast(
           'info',
           'Lengkapi Profil User',
-          'Mohon lengkapi identitas kampus dan nomor kontak sebelum melanjutkan.'
+          'Mohon lengkapi identitas kampus sebelum melanjutkan.'
         );
         return { needsProfile: true };
       }
@@ -520,7 +519,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     pushToast(
       'info',
       'Akun Google Terhubung',
-      'Silakan lengkapi nomor identitas kampus dan kontak Anda.'
+      'Silakan lengkapi nomor identitas kampus Anda.'
     );
     return { needsProfile: true };
   };
@@ -528,15 +527,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const completeUserProfile = (input: {
     nama: string;
     nim: string;
-    noTelepon: string;
+    noTelepon?: string;
   }): { ok: boolean; error?: string } => {
     if (!currentUser) return { ok: false, error: 'Sesi pengguna tidak ditemukan.' };
     const namaClean = input.nama.trim();
     const nimClean = input.nim.trim();
-    const telpClean = input.noTelepon.trim();
+    const telpClean = input.noTelepon?.trim() ?? currentUser.noTelepon ?? '';
 
-    if (!namaClean || !nimClean || !telpClean) {
-      return { ok: false, error: 'Nama lengkap, identitas kampus/NIM, dan kontak wajib diisi.' };
+    if (!namaClean || !nimClean) {
+      return { ok: false, error: 'Nama lengkap dan identitas kampus/NIM wajib diisi.' };
     }
     if (
       users.some(
@@ -562,14 +561,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateUserProfile = (input: {
     nama: string;
     nim: string;
-    noTelepon: string;
+    noTelepon?: string;
   }): { ok: boolean; error?: string } => {
     if (!currentUser) return { ok: false, error: 'Sesi pengguna tidak ditemukan.' };
     const namaClean = input.nama.trim();
     const nimClean = input.nim.trim();
-    const telpClean = input.noTelepon.trim();
-    if (!namaClean || !nimClean || !telpClean) {
-      return { ok: false, error: 'Seluruh kolom profil wajib diisi.' };
+    const telpClean = input.noTelepon?.trim() ?? '';
+    if (!namaClean || !nimClean) {
+      return { ok: false, error: 'Nama lengkap dan identitas kampus wajib diisi.' };
     }
     if (
       users.some(
@@ -623,7 +622,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       return;
     }
-    if (currentUser.profilLengkap === false || !currentUser.nim || !currentUser.noTelepon) {
+    if (currentUser.profilLengkap === false || !currentUser.nim) {
       setPendingAction({ type: 'claim', barangId });
       setRoute('lengkapi-profil');
       pushToast('info', 'Lengkapi Profil', 'Lengkapi identitas kampus Anda sebelum mengajukan klaim.');

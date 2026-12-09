@@ -6,7 +6,6 @@ export const CompleteProfilePage: React.FC = () => {
   const { currentUser, pendingAction, items, completeUserProfile, logout } = useApp();
   const [nama, setNama] = useState(currentUser?.nama ?? '');
   const [nim, setNim] = useState(currentUser?.nim ?? '');
-  const [noTelepon, setNoTelepon] = useState(currentUser?.noTelepon ?? '');
   const [error, setError] = useState('');
 
   if (!currentUser) return null;
@@ -18,7 +17,7 @@ export const CompleteProfilePage: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const res = completeUserProfile({ nama, nim, noTelepon });
+    const res = completeUserProfile({ nama, nim });
     if (!res.ok && res.error) {
       setError(res.error);
     }
@@ -43,8 +42,8 @@ export const CompleteProfilePage: React.FC = () => {
 
         <p className="mt-3 text-sm leading-relaxed text-slate-600">
           Akun Google Anda (<strong>{currentUser.email}</strong>) berhasil terhubung. Lengkapi
-          data berikut sekali saja agar otomatis terisi saat Anda mengajukan klaim barang atau
-          menghubungi Petugas Pos.
+          data identitas kampus berikut sekali saja agar otomatis terisi saat Anda mengajukan
+          klaim barang.
         </p>
 
         {pendingItem && (
@@ -89,24 +88,10 @@ export const CompleteProfilePage: React.FC = () => {
             />
           </div>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-bold text-slate-700">
-              Nomor Telepon / WhatsApp Aktif (Privat) *
-            </label>
-            <input
-              type="tel"
-              required
-              value={noTelepon}
-              onChange={(e) => setNoTelepon(e.target.value)}
-              placeholder="08xxxxxxxxxx"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none"
-            />
-          </div>
-
           <div className="flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-[11px] text-slate-600">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-violet-700" />
             <span>
-              Nomor telepon dan email tidak ditampilkan pada halaman publik katalog barang
+              Email dan identitas pribadi tidak ditampilkan pada halaman publik katalog barang
               (BR-07).
             </span>
           </div>
