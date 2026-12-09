@@ -8,10 +8,19 @@ export type LokasiId =
 
 export type StatusBarang = 'Tersimpan' | 'Sudah Diambil' | 'Disembunyikan';
 
+export type StatusKlaim =
+  | 'Menunggu Pemeriksaan'
+  | 'Sedang Diverifikasi'
+  | 'Dapat Dilanjutkan ke Penyerahan'
+  | 'Ditolak'
+  | 'Selesai';
+
 export type PageRoute =
   | 'beranda'
   | 'katalog'
   | 'sudah-diambil'
+  | 'user'
+  | 'lengkapi-profil'
   | 'petugas'
   | 'admin'
   | 'auth';
@@ -39,6 +48,9 @@ export interface User {
   peran: Role;
   aktif: boolean;
   titikPengambilanId?: LokasiId;
+  authProvider?: 'local' | 'google';
+  googleSub?: string;
+  profilLengkap?: boolean;
 }
 
 export interface DataPenyerahan {
@@ -70,6 +82,58 @@ export interface Barang {
   penyerahan?: DataPenyerahan;
 }
 
+export interface RiwayatStatusKlaim {
+  status: StatusKlaim;
+  waktu: string;
+  olehNama: string;
+  catatan?: string;
+}
+
+export interface Klaim {
+  id: string;
+  kodeKlaim: string;
+  barangId: string;
+  userId: string;
+  namaPengklaim: string;
+  identitasKampus: string;
+  kontakPengklaim: string;
+  ciriKhusus: string;
+  informasiTambahan?: string;
+  status: StatusKlaim;
+  catatanPetugas?: string;
+  dibacaPetugas: boolean;
+  dibuatPada: string;
+  diperbaruiPada: string;
+  riwayatStatus: RiwayatStatusKlaim[];
+}
+
+export interface PesanChat {
+  id: string;
+  pengirimId: string;
+  pengirimNama: string;
+  pengirimPeran: Role;
+  isi: string;
+  waktu: string;
+}
+
+export interface Percakapan {
+  id: string;
+  barangId: string;
+  klaimId?: string;
+  userId: string;
+  userNama: string;
+  titikPengambilanId: LokasiId;
+  pesan: PesanChat[];
+  belumDibacaUser: number;
+  belumDibacaPetugas: number;
+  diperbaruiPada: string;
+}
+
+export interface PendingAction {
+  type: 'claim' | 'chat';
+  barangId: string;
+}
+
 export interface AktivitasLog {
   id: string;
   waktu: string;
@@ -77,7 +141,7 @@ export interface AktivitasLog {
   aktorPeran: Role;
   aksi: string;
   detail: string;
-  kategoriLog: 'pendataan' | 'penyerahan' | 'moderasi' | 'pengguna' | 'sistem';
+  kategoriLog: 'pendataan' | 'klaim' | 'penyerahan' | 'moderasi' | 'pengguna' | 'sistem';
 }
 
 export interface ToastMessage {

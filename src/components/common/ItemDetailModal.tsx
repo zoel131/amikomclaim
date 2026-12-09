@@ -1,5 +1,14 @@
 import React from 'react';
-import { Calendar, Clock, IdCard, MapPin, ShieldAlert, Tag, X } from 'lucide-react';
+import {
+  Calendar,
+  Clock,
+  HandHeart,
+  MapPin,
+  MessageSquare,
+  ShieldAlert,
+  Tag,
+  X,
+} from 'lucide-react';
 import { Barang } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { formatTanggalIndonesia } from '../../utils/validators';
@@ -11,12 +20,30 @@ interface ItemDetailModalProps {
 }
 
 export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({ item, onClose }) => {
-  const { getLocationById, getCategoryName } = useApp();
+  const {
+    currentUser,
+    getLocationById,
+    getCategoryName,
+    startClaimFlow,
+    startChatFlow,
+  } = useApp();
 
   if (!item) return null;
 
   const location = getLocationById(item.titikPengambilanId);
   const categoryName = getCategoryName(item.kategoriId);
+
+  const handleClaimClick = () => {
+    const id = item.id;
+    onClose();
+    startClaimFlow(id);
+  };
+
+  const handleChatClick = () => {
+    const id = item.id;
+    onClose();
+    startChatFlow(id);
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-xs sm:p-6">
@@ -56,7 +83,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({ item, onClose 
             />
           </div>
 
-          {/* Informasi Barang (Tanpa Kontak Pribadi & Tanpa Form Klaim Daring) */}
+          {/* Informasi Barang */}
           <div className="flex flex-col justify-between gap-4">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
@@ -113,30 +140,41 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({ item, onClose 
               </div>
             </div>
 
-            {/* Panduan Pengambilan Langsung (Bukan Form Klaim Daring) */}
-            <div className="rounded-xl border border-violet-200 bg-violet-50/80 p-4">
-              <div className="flex items-start gap-2.5">
-                <IdCard className="mt-0.5 h-5 w-5 shrink-0 text-violet-800" />
-                <div>
-                  <p className="text-sm font-bold text-violet-950">
-                    Prosedur Pengambilan Barang di Pos
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-violet-900">
-                    Jika barang ini milik Anda, silakan datang langsung ke pos{' '}
-                    <strong>{location.nama}</strong> dengan membawa{' '}
-                    <strong>KTM asli</strong>. Petugas Pos akan memverifikasi kepemilikan,
-                    mendokumentasikan penyerahan, dan menyerahkan barang secara langsung.
-                  </p>
+            {/* Tombol Aksi Klaim & Chat */}
+            {item.status === 'Tersimpan' && (
+              <div className="space-y-2.5 rounded-xl border border-violet-200 bg-violet-50/80 p-4">
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={handleClaimClick}
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-violet-800"
+                  >
+                    <HandHeart className="h-4 w-4" />
+                    Klaim Barang
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleChatClick}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-violet-300 bg-white px-4 py-2.5 text-sm font-bold text-violet-800 transition hover:bg-violet-100"
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                    Chat Petugas Pos
+                  </button>
                 </div>
+                <p className="text-[11px] leading-relaxed text-violet-900">
+                  {currentUser
+                    ? 'Ajukan klaim kepemilikan agar Petugas Pos dapat memverifikasi sebelum serah terima di pos.'
+                    : 'Belum masuk? Klik Klaim Barang untuk masuk/daftar lalu otomatis kembali ke barang ini.'}
+                </p>
               </div>
-            </div>
+            )}
           </div>
         </div>
 
         <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-5 py-3 text-xs text-slate-500 sm:px-6">
           <span className="inline-flex items-center gap-1.5">
             <ShieldAlert className="h-3.5 w-3.5 text-slate-400" />
-            Sesuai aturan privasi (BR-07), kontak pribadi tidak ditampilkan pada halaman ini.
+            Sesuai aturan privasi (BR-07), kontak pribadi tidak ditampilkan pada katalog publik.
           </span>
           <button
             type="button"

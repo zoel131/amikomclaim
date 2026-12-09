@@ -237,7 +237,6 @@ export const ClaimedArchivePage: React.FC = () => {
                 onClick={() => setSelectedArchive(item)}
                 className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
               >
-                {/* Foto Penerima Bersama Barang sebagai Elemen Visual Utama */}
                 <div className="relative aspect-[16/11] overflow-hidden bg-slate-100">
                   <img
                     src={handover.fotoDokumentasi}

@@ -62,14 +62,15 @@ export const CatalogPage: React.FC = () => {
       <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-800">
-            Katalog Mahasiswa
+            Katalog Publik • Terbuka Tanpa Login
           </span>
           <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
             Daftar Barang Temuan Tersedia
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Cari barang Anda berdasarkan nama, kategori, empat lokasi resmi, atau tanggal
-            ditemukan. Pengambilan dilakukan langsung di pos dengan membawa KTM asli.
+            Cari barang berdasarkan nama, kategori, empat lokasi resmi, atau tanggal
+            ditemukan. Login hanya diperlukan saat menekan tombol Klaim Barang atau Chat
+            Petugas Pos.
           </p>
         </div>
         <div className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-semibold text-violet-900">
@@ -98,7 +99,6 @@ export const CatalogPage: React.FC = () => {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Pencarian Nama */}
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               Nama / Ciri Barang
@@ -115,7 +115,6 @@ export const CatalogPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Filter Kategori */}
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               Kategori Barang
@@ -137,7 +136,6 @@ export const CatalogPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Filter 4 Lokasi Pengumpulan */}
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               Lokasi Pengumpulan (4 Pos)
@@ -159,7 +157,6 @@ export const CatalogPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Filter Tanggal Ditemukan */}
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               Tanggal Ditemukan
@@ -234,7 +231,7 @@ export const CatalogPage: React.FC = () => {
                     </div>
                     <div className="pt-1">
                       <span className="inline-flex w-full items-center justify-center rounded-xl bg-violet-50 py-2 text-xs font-bold text-violet-800 transition group-hover:bg-violet-700 group-hover:text-white">
-                        Lihat Detail &amp; Lokasi Pos
+                        Lihat Detail &amp; Klaim Barang
                       </span>
                     </div>
                   </div>

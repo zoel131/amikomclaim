@@ -1,5 +1,5 @@
 import React from 'react';
-import { StatusBarang } from '../../types';
+import { StatusBarang, StatusKlaim } from '../../types';
 
 interface StatusBadgeProps {
   status: StatusBarang;
@@ -39,4 +39,64 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'sm' })
       Tersimpan di Pos
     </span>
   );
+};
+
+interface ClaimStatusBadgeProps {
+  status: StatusKlaim;
+  size?: 'sm' | 'md';
+}
+
+export const ClaimStatusBadge: React.FC<ClaimStatusBadgeProps> = ({
+  status,
+  size = 'sm',
+}) => {
+  const padding = size === 'sm' ? 'px-2.5 py-0.5 text-xs' : 'px-3 py-1 text-xs sm:text-sm';
+
+  switch (status) {
+    case 'Menunggu Pemeriksaan':
+      return (
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full bg-amber-50 font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20 ${padding}`}
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+          Menunggu Pemeriksaan
+        </span>
+      );
+    case 'Sedang Diverifikasi':
+      return (
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full bg-sky-50 font-semibold text-sky-800 ring-1 ring-inset ring-sky-600/20 ${padding}`}
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+          Sedang Diverifikasi
+        </span>
+      );
+    case 'Dapat Dilanjutkan ke Penyerahan':
+      return (
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full bg-violet-50 font-semibold text-violet-800 ring-1 ring-inset ring-violet-600/20 ${padding}`}
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-violet-600" />
+          Dapat Dilanjutkan ke Penyerahan
+        </span>
+      );
+    case 'Ditolak':
+      return (
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full bg-rose-50 font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20 ${padding}`}
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+          Ditolak
+        </span>
+      );
+    case 'Selesai':
+      return (
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full bg-emerald-50 font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20 ${padding}`}
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          Selesai
+        </span>
+      );
+  }
 };

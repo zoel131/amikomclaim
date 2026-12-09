@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
   ArrowRight,
-  Camera,
+  Bell,
   CheckCircle2,
   ClipboardCheck,
+  ClipboardList,
   Edit3,
   Eye,
   FilePlus2,
@@ -12,50 +13,85 @@ import {
   ImagePlus,
   LayoutDashboard,
   MapPin,
+  MessageSquare,
   Package,
   PackageCheck,
   Search,
   ShieldCheck,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import {
-  SAMPLE_HANDOVER_PHOTOS,
-  SAMPLE_UPLOAD_OPTIONS,
-} from '../../data/seedData';
-import { Barang, LokasiId, StatusBarang } from '../../types';
+import { SAMPLE_HANDOVER_PHOTOS, SAMPLE_UPLOAD_OPTIONS } from '../../data/seedData';
+import { Barang, Klaim, LokasiId, StatusBarang, StatusKlaim } from '../../types';
 import {
   formatTanggalIndonesia,
   formatTanggalWaktuIndonesia,
   readFileAsDataUrl,
   validateImageFile,
 } from '../../utils/validators';
-import { StatusBadge } from '../../components/common/StatusBadge';
+import { ClaimStatusBadge, StatusBadge } from '../../components/common/StatusBadge';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { ItemDetailModal } from '../../components/common/ItemDetailModal';
 import { ArchiveDetailModal } from '../../components/common/ArchiveDetailModal';
+import { ChatPanel } from '../../components/chat/ChatPanel';
+import { HandoverPhotoPicker } from '../../components/officer/HandoverPhotoPicker';
 
-type OfficerTab = 'ringkasan' | 'catat' | 'kelola' | 'penyerahan';
+type OfficerTab =
+  | 'ringkasan'
+  | 'klaim'
+  | 'chat'
+  | 'catat'
+  | 'kelola'
+  | 'penyerahan';
 
-export const OfficerDashboardPage: React.FC = () => {
+interface OfficerDashboardPageProps {
+  initialClaimId?: string | null;
+  onClearInitialClaim?: () => void;
+}
+
+export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
+  initialClaimId,
+  onClearInitialClaim,
+}) => {
   const {
     items,
     categories,
     locations,
+    claims,
     logs,
     currentUser,
     setRoute,
+    setActiveChatId,
     addFoundItem,
     updateItem,
     updateItemStatus,
     serahkanBarang,
+    markClaimReadByOfficer,
+    updateClaimStatus,
+    openOrCreateConversation,
     pushToast,
     getLocationById,
     getCategoryName,
+    getUnreadOfficerClaimsCount,
+    getUnreadChatCount,
   } = useApp();
 
   const [tab, setTab] = useState<OfficerTab>('ringkasan');
+
+  // Klaim masuk state
+  const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
+  const [claimNoteDraft, setClaimNoteDraft] = useState('');
+
+  useEffect(() => {
+    if (initialClaimId) {
+      setTab('klaim');
+      setSelectedClaimId(initialClaimId);
+      markClaimReadByOfficer(initialClaimId);
+      onClearInitialClaim?.();
+    }
+  }, [initialClaimId]);
 
   // State form pendataan barang temuan
   const defaultLoc: LokasiId = currentUser?.titikPengambilanId ?? 'upt-lab';
@@ -73,23 +109,25 @@ export const OfficerDashboardPage: React.FC = () => {
   // State pengelolaan barang
   const [manageQuery, setManageQuery] = useState('');
   const [manageStatus, setManageStatus] = useState<'semua' | StatusBarang>('semua');
-  const [manageLocation, setManageLocation] = useState<'semua' | LokasiId>('semua');
+  const [manageLocation, setManageLocation] = useState<'semua' | LokasiId>(defaultLoc);
   const [editingItem, setEditingItem] = useState<Barang | null>(null);
   const [detailItem, setDetailItem] = useState<Barang | null>(null);
   const [archiveItem, setArchiveItem] = useState<Barang | null>(null);
 
-  // State Wizard Penyerahan Barang (10 Langkah)
+  // State Wizard Penyerahan Barang
   const [handoverStep, setHandoverStep] = useState<1 | 2 | 3 | 4>(1);
   const [selectedHandoverId, setSelectedHandoverId] = useState<string>('');
+  const [selectedHandoverKlaimId, setSelectedHandoverKlaimId] = useState<string | undefined>(
+    undefined
+  );
   const [namaPenerima, setNamaPenerima] = useState('');
   const [nimPenerima, setNimPenerima] = useState('');
   const [catatanVerifikasi, setCatatanVerifikasi] = useState('');
   const [ktmTerverifikasi, setKtmTerverifikasi] = useState(false);
-  const [izinPublikasiFoto, setIzinPublikasiFoto] = useState(true);
+  const [izinPublikasiFoto, setIzinPublikasiFoto] = useState(false);
   const [fotoHandover, setFotoHandover] = useState<string>(
     SAMPLE_HANDOVER_PHOTOS[0].url
   );
-  const [fotoHandoverError, setFotoHandoverError] = useState('');
   const [confirmHandoverOpen, setConfirmHandoverOpen] = useState(false);
   const [completedHandoverItem, setCompletedHandoverItem] = useState<Barang | null>(
     null
@@ -102,17 +140,39 @@ export const OfficerDashboardPage: React.FC = () => {
   const [editLokasiTemuan, setEditLokasiTemuan] = useState('');
   const [editPos, setEditPos] = useState<LokasiId>('upt-lab');
 
+  const officerPos = currentUser?.titikPengambilanId;
+  const unreadClaimsCount = getUnreadOfficerClaimsCount(officerPos);
+  const unreadChatCount = getUnreadChatCount();
+
+  const posItems = useMemo(
+    () =>
+      items.filter((i) => !officerPos || i.titikPengambilanId === officerPos),
+    [items, officerPos]
+  );
   const storedItems = useMemo(
-    () => items.filter((i) => i.status === 'Tersimpan'),
-    [items]
+    () => posItems.filter((i) => i.status === 'Tersimpan'),
+    [posItems]
   );
   const claimedItems = useMemo(
-    () => items.filter((i) => i.status === 'Sudah Diambil'),
-    [items]
+    () => posItems.filter((i) => i.status === 'Sudah Diambil'),
+    [posItems]
   );
-  const latestFound = items.slice(0, 5);
+
+  const posClaims = useMemo(() => {
+    return claims
+      .filter((c) => {
+        const item = items.find((i) => i.id === c.barangId);
+        return item && (!officerPos || item.titikPengambilanId === officerPos);
+      })
+      .sort((a, b) => b.diperbaruiPada.localeCompare(a.diperbaruiPada));
+  }, [claims, items, officerPos]);
+
+  const activeClaim: Klaim | null =
+    posClaims.find((c) => c.id === selectedClaimId) ?? posClaims[0] ?? null;
+
+  const latestFound = posItems.slice(0, 5);
   const recentHandoverLogs = logs
-    .filter((l) => l.kategoriLog === 'penyerahan')
+    .filter((l) => l.kategoriLog === 'penyerahan' || l.kategoriLog === 'klaim')
     .slice(0, 5);
 
   const filteredManageItems = useMemo(() => {
@@ -130,7 +190,7 @@ export const OfficerDashboardPage: React.FC = () => {
   }, [items, manageQuery, manageStatus, manageLocation]);
 
   const selectedHandoverItem =
-    storedItems.find((i) => i.id === selectedHandoverId) ?? null;
+    items.find((i) => i.id === selectedHandoverId && i.status === 'Tersimpan') ?? null;
 
   const handleUploadItemPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setFotoError('');
@@ -146,25 +206,6 @@ export const OfficerDashboardPage: React.FC = () => {
       setFotoUrl(dataUrl);
     } catch {
       setFotoError('Gagal membaca berkas gambar.');
-    }
-  };
-
-  const handleUploadHandoverPhoto = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    setFotoHandoverError('');
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const validation = validateImageFile(file);
-    if (!validation.valid) {
-      setFotoHandoverError(validation.error ?? 'Berkas tidak valid.');
-      return;
-    }
-    try {
-      const dataUrl = await readFileAsDataUrl(file);
-      setFotoHandover(dataUrl);
-    } catch {
-      setFotoHandoverError('Gagal membaca berkas foto dokumentasi.');
     }
   };
 
@@ -211,16 +252,20 @@ export const OfficerDashboardPage: React.FC = () => {
     setEditingItem(null);
   };
 
-  const startHandoverForItem = (item: Barang) => {
+  const startHandoverForItem = (item: Barang, linkedClaim?: Klaim) => {
     setCompletedHandoverItem(null);
     setSelectedHandoverId(item.id);
-    setNamaPenerima('');
-    setNimPenerima('');
-    setCatatanVerifikasi('');
+    setSelectedHandoverKlaimId(linkedClaim?.id);
+    setNamaPenerima(linkedClaim?.namaPengklaim ?? '');
+    setNimPenerima(linkedClaim?.identitasKampus ?? '');
+    setCatatanVerifikasi(
+      linkedClaim
+        ? `Berdasarkan klaim ${linkedClaim.kodeKlaim} dan verifikasi KTM asli di pos.`
+        : ''
+    );
     setKtmTerverifikasi(false);
-    setIzinPublikasiFoto(true);
+    setIzinPublikasiFoto(false);
     setFotoHandover(SAMPLE_HANDOVER_PHOTOS[0].url);
-    setFotoHandoverError('');
     setHandoverStep(2);
     setTab('penyerahan');
   };
@@ -229,6 +274,7 @@ export const OfficerDashboardPage: React.FC = () => {
     if (!selectedHandoverItem) return;
     const result = serahkanBarang({
       barangId: selectedHandoverItem.id,
+      klaimId: selectedHandoverKlaimId,
       namaPenerima,
       nimAtauIdentitas: nimPenerima,
       catatanVerifikasi,
@@ -240,13 +286,35 @@ export const OfficerDashboardPage: React.FC = () => {
     if (result) {
       setCompletedHandoverItem(result);
       setSelectedHandoverId('');
+      setSelectedHandoverKlaimId(undefined);
       setHandoverStep(1);
     }
   };
 
-  const myPosName = currentUser?.titikPengambilanId
-    ? getLocationById(currentUser.titikPengambilanId).nama
-    : 'Semua Pos';
+  const handleSelectClaim = (klm: Klaim) => {
+    setSelectedClaimId(klm.id);
+    setClaimNoteDraft(klm.catatanPetugas ?? '');
+    if (!klm.dibacaPetugas) {
+      markClaimReadByOfficer(klm.id);
+    }
+  };
+
+  const handleClaimAction = (klm: Klaim, nextStatus: StatusKlaim) => {
+    const res = updateClaimStatus(klm.id, nextStatus, claimNoteDraft);
+    if (!res.ok && res.error) {
+      pushToast('error', 'Gagal Memperbarui Klaim', res.error);
+    }
+  };
+
+  const handleOpenClaimChat = (klm: Klaim) => {
+    const conv = openOrCreateConversation(klm.barangId, klm.id, klm.userId);
+    if (conv) {
+      setActiveChatId(conv.id);
+      setTab('chat');
+    }
+  };
+
+  const myPosName = officerPos ? getLocationById(officerPos).nama : 'Semua Pos';
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -261,12 +329,29 @@ export const OfficerDashboardPage: React.FC = () => {
             Dashboard Petugas Pos AmikomClaim
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Kelola pendataan barang temuan, pembaruan data, dan proses penyerahan barang
-            beserta dokumentasi foto penerima.
+            Verifikasi klaim User, koordinasi lewat pesan, catat barang temuan, dan proses
+            penyerahan beserta foto dokumentasi.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setTab('klaim');
+              if (activeClaim && !activeClaim.dibacaPetugas) {
+                markClaimReadByOfficer(activeClaim.id);
+              }
+            }}
+            className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-bold text-amber-950 transition hover:bg-amber-100"
+          >
+            <Bell className="h-4 w-4 text-amber-700" />
+            Klaim Baru
+            <span className="rounded-full bg-rose-600 px-2 py-0.5 text-xs font-extrabold text-white">
+              {unreadClaimsCount}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => setTab('catat')}
@@ -274,17 +359,6 @@ export const OfficerDashboardPage: React.FC = () => {
           >
             <FilePlus2 className="h-4 w-4" />
             Catat Barang Temuan
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setCompletedHandoverItem(null);
-              setTab('penyerahan');
-            }}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-700"
-          >
-            <HandHeart className="h-4 w-4" />
-            Proses Penyerahan
           </button>
         </div>
       </div>
@@ -300,13 +374,25 @@ export const OfficerDashboardPage: React.FC = () => {
                 icon: <LayoutDashboard className="h-4 w-4" />,
               },
               {
+                id: 'klaim' as OfficerTab,
+                label: `Klaim Masuk (${posClaims.length})`,
+                icon: <ClipboardList className="h-4 w-4" />,
+                badge: unreadClaimsCount,
+              },
+              {
+                id: 'chat' as OfficerTab,
+                label: 'Pesan / Chat User',
+                icon: <MessageSquare className="h-4 w-4" />,
+                badge: unreadChatCount,
+              },
+              {
                 id: 'catat' as OfficerTab,
                 label: 'Pendataan Barang',
                 icon: <FilePlus2 className="h-4 w-4" />,
               },
               {
                 id: 'kelola' as OfficerTab,
-                label: `Pengelolaan Barang (${items.length})`,
+                label: `Pengelolaan Barang (${posItems.length})`,
                 icon: <Package className="h-4 w-4" />,
               },
               {
@@ -321,14 +407,25 @@ export const OfficerDashboardPage: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition ${
+                  className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition ${
                     active
                       ? 'bg-violet-700 text-white shadow-xs'
                       : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  {item.icon}
-                  <span>{item.label}</span>
+                  <span className="flex items-center gap-2.5">
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+                        active ? 'bg-amber-400 text-slate-950' : 'bg-rose-600 text-white'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -345,8 +442,9 @@ export const OfficerDashboardPage: React.FC = () => {
                   <span className="font-semibold">{loc.nama}</span>
                   <span className="rounded-md bg-slate-100 px-2 py-0.5 font-bold text-slate-600">
                     {
-                      storedItems.filter((i) => i.titikPengambilanId === loc.id)
-                        .length
+                      items.filter(
+                        (i) => i.status === 'Tersimpan' && i.titikPengambilanId === loc.id
+                      ).length
                     }
                   </span>
                 </li>
@@ -359,17 +457,27 @@ export const OfficerDashboardPage: React.FC = () => {
           {/* TAB 1: RINGKASAN */}
           {tab === 'ringkasan' && (
             <>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-4">
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-2xs">
+                  <p className="text-xs font-bold tracking-wider text-amber-900 uppercase">
+                    Klaim Belum Dibaca
+                  </p>
+                  <p className="mt-2 text-3xl font-extrabold text-amber-950">
+                    {unreadClaimsCount}
+                  </p>
+                  <p className="mt-1 text-xs text-amber-800">
+                    Perlu diperiksa di pos {myPosName}
+                  </p>
+                </div>
+
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                   <p className="text-xs font-bold tracking-wider text-slate-500 uppercase">
-                    Total Barang Temuan
+                    Total Temuan Pos
                   </p>
                   <p className="mt-2 text-3xl font-extrabold text-slate-900">
-                    {items.length}
+                    {posItems.length}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Seluruh barang tercatat di sistem
-                  </p>
+                  <p className="mt-1 text-xs text-slate-500">Barang tercatat di pos Anda</p>
                 </div>
 
                 <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-5 shadow-2xs">
@@ -379,9 +487,7 @@ export const OfficerDashboardPage: React.FC = () => {
                   <p className="mt-2 text-3xl font-extrabold text-violet-900">
                     {storedItems.length}
                   </p>
-                  <p className="mt-1 text-xs text-violet-700">
-                    Siap diambil pemilik di 4 pos resmi
-                  </p>
+                  <p className="mt-1 text-xs text-violet-700">Siap diverifikasi &amp; diambil</p>
                 </div>
 
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-2xs">
@@ -391,18 +497,15 @@ export const OfficerDashboardPage: React.FC = () => {
                   <p className="mt-2 text-3xl font-extrabold text-emerald-900">
                     {claimedItems.length}
                   </p>
-                  <p className="mt-1 text-xs text-emerald-700">
-                    Otomatis tersimpan di halaman Arsip
-                  </p>
+                  <p className="mt-1 text-xs text-emerald-700">Masuk ke Arsip Resmi</p>
                 </div>
               </div>
 
               <div className="grid gap-6 xl:grid-cols-2">
-                {/* Barang Temuan Terbaru */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                   <div className="flex items-center justify-between">
                     <h2 className="text-base font-extrabold text-slate-900">
-                      Barang Temuan Terbaru
+                      Barang Temuan Terbaru ({myPosName})
                     </h2>
                     <button
                       type="button"
@@ -440,11 +543,10 @@ export const OfficerDashboardPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Aktivitas Penyerahan Terbaru */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                   <div className="flex items-center justify-between">
                     <h2 className="text-base font-extrabold text-slate-900">
-                      Aktivitas Penyerahan Terbaru
+                      Aktivitas Klaim &amp; Penyerahan
                     </h2>
                     <button
                       type="button"
@@ -455,36 +557,279 @@ export const OfficerDashboardPage: React.FC = () => {
                     </button>
                   </div>
 
-                  {recentHandoverLogs.length === 0 ? (
-                    <p className="mt-4 text-xs text-slate-500">
-                      Belum ada aktivitas penyerahan tercatat.
-                    </p>
-                  ) : (
-                    <div className="mt-4 space-y-3">
-                      {recentHandoverLogs.map((log) => (
-                        <div
-                          key={log.id}
-                          className="rounded-xl border border-slate-100 bg-slate-50 p-3"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-emerald-800">
-                              {log.aksi}
-                            </span>
-                            <span className="text-[11px] text-slate-400">
-                              {formatTanggalWaktuIndonesia(log.waktu)}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs text-slate-700">{log.detail}</p>
+                  <div className="mt-4 space-y-3">
+                    {recentHandoverLogs.map((log) => (
+                      <div
+                        key={log.id}
+                        className="rounded-xl border border-slate-100 bg-slate-50 p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-violet-800">
+                            {log.aksi}
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            {formatTanggalWaktuIndonesia(log.waktu)}
+                          </span>
                         </div>
-                      ))}
-                    </div>
-                  )}
+                        <p className="mt-1 text-xs text-slate-700">{log.detail}</p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </>
           )}
 
-          {/* TAB 2: PENDATAAN BARANG TEMUAN */}
+          {/* TAB 2: KLAIM MASUK & VERIFIKASI */}
+          {tab === 'klaim' && (
+            <div className="space-y-4">
+              {posClaims.length === 0 ? (
+                <EmptyState
+                  title="Belum Ada Pengajuan Klaim"
+                  description={`Belum ada User yang mengajukan klaim barang pada pos ${myPosName}.`}
+                />
+              ) : (
+                <div className="grid gap-5 lg:grid-cols-12">
+                  {/* Daftar Klaim */}
+                  <div className="space-y-2.5 lg:col-span-5">
+                    {posClaims.map((klm) => {
+                      const item = items.find((i) => i.id === klm.barangId);
+                      const isSelected = activeClaim?.id === klm.id;
+
+                      return (
+                        <button
+                          key={klm.id}
+                          type="button"
+                          onClick={() => handleSelectClaim(klm)}
+                          className={`w-full rounded-2xl border p-4 text-left transition ${
+                            isSelected
+                              ? 'border-violet-600 bg-violet-50/70 shadow-xs'
+                              : !klm.dibacaPetugas
+                                ? 'border-amber-300 bg-amber-50/60 hover:border-amber-400'
+                                : 'border-slate-200 bg-white hover:border-violet-200'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold text-violet-800">
+                              {klm.kodeKlaim}
+                            </span>
+                            {!klm.dibacaPetugas && (
+                              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                                Baru
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 truncate text-sm font-bold text-slate-900">
+                            {item?.namaBarang ?? 'Barang'}
+                          </p>
+                          <p className="mt-0.5 text-xs text-slate-600">
+                            Pengklaim: {klm.namaPengklaim} ({klm.identitasKampus})
+                          </p>
+                          <div className="mt-2.5 flex items-center justify-between gap-2">
+                            <ClaimStatusBadge status={klm.status} />
+                            <span className="text-[10px] text-slate-400">
+                              {formatTanggalWaktuIndonesia(klm.dibuatPada)}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Detail Klaim untuk Petugas */}
+                  <div className="lg:col-span-7">
+                    {activeClaim &&
+                      (() => {
+                        const item = items.find((i) => i.id === activeClaim.barangId);
+                        if (!item) return null;
+                        return (
+                          <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-xs font-extrabold text-violet-700">
+                                    {activeClaim.kodeKlaim}
+                                  </span>
+                                  <ClaimStatusBadge status={activeClaim.status} />
+                                </div>
+                                <h2 className="mt-1 text-lg font-extrabold text-slate-900">
+                                  {item.namaBarang}
+                                </h2>
+                                <p className="text-xs text-slate-500">
+                                  Diajukan {formatTanggalWaktuIndonesia(activeClaim.dibuatPada)}
+                                </p>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => handleOpenClaimChat(activeClaim)}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2 text-xs font-bold text-violet-800 hover:bg-violet-100"
+                              >
+                                <MessageSquare className="h-4 w-4" />
+                                Hubungi User via Chat
+                              </button>
+                            </div>
+
+                            {/* Foto & Data Barang + Profil User */}
+                            <div className="grid gap-4 sm:grid-cols-2">
+                              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                                <img
+                                  src={item.foto}
+                                  alt={item.namaBarang}
+                                  className="h-32 w-full rounded-lg object-cover"
+                                />
+                                <p className="mt-2 text-xs font-bold text-slate-900">
+                                  {item.kodeBarang} •{' '}
+                                  {getLocationById(item.titikPengambilanId).nama}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-slate-600">
+                                  {item.deskripsi}
+                                </p>
+                              </div>
+
+                              <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                                <div className="flex items-center gap-1.5 font-extrabold text-violet-900">
+                                  <UserCheck className="h-4 w-4" />
+                                  Profil User Pengklaim
+                                </div>
+                                <div>
+                                  <p className="text-[11px] text-slate-500">Nama User</p>
+                                  <p className="font-bold text-slate-900">
+                                    {activeClaim.namaPengklaim}
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-[11px] text-slate-500">
+                                    Identitas Kampus / NIM
+                                  </p>
+                                  <p className="font-bold text-slate-900">
+                                    {activeClaim.identitasKampus}
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-[11px] text-slate-500">Kontak User</p>
+                                  <p className="font-bold text-slate-900">
+                                    {activeClaim.kontakPengklaim}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Keterangan Klaim */}
+                            <div className="space-y-2 text-xs">
+                              <p className="font-bold text-slate-700 uppercase">
+                                Keterangan / Ciri Khusus dari User
+                              </p>
+                              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-800">
+                                {activeClaim.ciriKhusus}
+                              </div>
+                              {activeClaim.informasiTambahan && (
+                                <p className="text-slate-600">
+                                  <strong>Info tambahan:</strong>{' '}
+                                  {activeClaim.informasiTambahan}
+                                </p>
+                              )}
+                            </div>
+
+                            {/* Riwayat Status */}
+                            <div className="space-y-2 text-xs">
+                              <p className="font-bold text-slate-700 uppercase">
+                                Riwayat Status Klaim
+                              </p>
+                              <div className="space-y-1.5 border-l-2 border-violet-200 pl-3">
+                                {activeClaim.riwayatStatus.map((r, i) => (
+                                  <div key={`${activeClaim.id}-s-${i}`}>
+                                    <span className="font-bold text-slate-900">
+                                      {r.status}
+                                    </span>{' '}
+                                    <span className="text-slate-400">
+                                      ({formatTanggalWaktuIndonesia(r.waktu)})
+                                    </span>
+                                    {r.catatan && (
+                                      <p className="text-[11px] text-slate-600">
+                                        {r.catatan}
+                                      </p>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+
+                            {/* Tindakan Petugas (Hanya jika klaim belum Selesai) */}
+                            {activeClaim.status !== 'Selesai' && (
+                              <div className="space-y-3 rounded-2xl border border-violet-200 bg-violet-50/50 p-4">
+                                <label className="block text-xs font-bold text-slate-800">
+                                  Catatan Pemeriksaan / Alasan untuk User (Wajib jika ditolak)
+                                </label>
+                                <textarea
+                                  rows={2}
+                                  value={claimNoteDraft}
+                                  onChange={(e) => setClaimNoteDraft(e.target.value)}
+                                  placeholder="Tulis catatan hasil verifikasi, permintaan info tambahan, atau instruksi jadwal pengambilan di pos..."
+                                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:border-violet-600 focus:outline-none"
+                                />
+
+                                <div className="flex flex-wrap gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleClaimAction(activeClaim, 'Sedang Diverifikasi')
+                                    }
+                                    className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-900 hover:bg-sky-100"
+                                  >
+                                    Tandai Sedang Diverifikasi
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleClaimAction(
+                                        activeClaim,
+                                        'Dapat Dilanjutkan ke Penyerahan'
+                                      )
+                                    }
+                                    className="rounded-xl bg-violet-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-violet-800"
+                                  >
+                                    Lanjutkan ke Penyerahan
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => handleClaimAction(activeClaim, 'Ditolak')}
+                                    className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                                  >
+                                    Tolak Klaim
+                                  </button>
+                                </div>
+
+                                {item.status === 'Tersimpan' &&
+                                  activeClaim.status === 'Dapat Dilanjutkan ke Penyerahan' && (
+                                    <div className="border-t border-violet-200 pt-3">
+                                      <button
+                                        type="button"
+                                        onClick={() => startHandoverForItem(item, activeClaim)}
+                                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-700"
+                                      >
+                                        <HandHeart className="h-4 w-4" />
+                                        Proses Penyerahan &amp; Dokumentasi di Pos
+                                      </button>
+                                    </div>
+                                  )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: PESAN / CHAT USER */}
+          {tab === 'chat' && <ChatPanel mode="petugas" />}
+
+          {/* TAB 4: PENDATAAN BARANG TEMUAN */}
           {tab === 'catat' && (
             <form
               onSubmit={handleCreateFoundItem}
@@ -496,13 +841,11 @@ export const OfficerDashboardPage: React.FC = () => {
                 </h2>
                 <p className="mt-1 text-xs text-slate-600">
                   Pendataan barang hanya dilakukan oleh Petugas Pos. Barang yang disimpan
-                  langsung berstatus <strong>Tersimpan</strong> dan tampil pada katalog
-                  mahasiswa.
+                  langsung berstatus <strong>Tersimpan</strong> dan tampil pada katalog publik.
                 </p>
               </div>
 
               <div className="mt-6 grid gap-6 md:grid-cols-12">
-                {/* Unggah Foto Barang */}
                 <div className="space-y-3 md:col-span-5">
                   <label className="block text-xs font-bold text-slate-700">
                     Foto Barang Temuan (JPG / PNG, maks. 2 MB) *
@@ -555,7 +898,6 @@ export const OfficerDashboardPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Input Metadata Barang */}
                 <div className="space-y-4 md:col-span-7">
                   <div>
                     <label className="mb-1 block text-xs font-bold text-slate-700">
@@ -673,7 +1015,7 @@ export const OfficerDashboardPage: React.FC = () => {
             </form>
           )}
 
-          {/* TAB 3: PENGELOLAAN BARANG */}
+          {/* TAB 5: PENGELOLAAN BARANG */}
           {tab === 'kelola' && (
             <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -845,7 +1187,7 @@ export const OfficerDashboardPage: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 4: ALUR PENYERAHAN BARANG (10 LANGKAH OTOMATIS) */}
+          {/* TAB 6: PENYERAHAN BARANG & DOKUMENTASI KAMERA/FILE */}
           {tab === 'penyerahan' && (
             <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
               <div className="border-b border-slate-100 pb-4">
@@ -854,20 +1196,20 @@ export const OfficerDashboardPage: React.FC = () => {
                   Alur Penyerahan Barang &amp; Pemindahan Otomatis ke Arsip
                 </span>
                 <h2 className="mt-2 text-lg font-extrabold text-slate-900">
-                  Proses Penyerahan Barang kepada Pemilik
+                  Proses Penyerahan Barang kepada Penerima
                 </h2>
                 <p className="mt-1 text-xs text-slate-600">
-                  Setelah dikonfirmasi, status otomatis berubah menjadi{' '}
-                  <strong>Sudah Diambil</strong>, waktu penyerahan tercatat, dan barang
-                  langsung berpindah ke halaman <strong>Barang Sudah Diambil</strong>.
+                  Setelah dikonfirmasi, status barang otomatis berubah menjadi{' '}
+                  <strong>Sudah Diambil</strong>, klaim terkait otomatis berstatus{' '}
+                  <strong>Selesai</strong>, dan barang berpindah ke halaman{' '}
+                  <strong>Barang Sudah Diambil</strong>.
                 </p>
 
-                {/* Indikator 4 Tahap */}
                 <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {[
                     { num: 1, title: '1. Pilih Barang' },
                     { num: 2, title: '2. Data Penerima & KTM' },
-                    { num: 3, title: '3. Foto Dokumentasi' },
+                    { num: 3, title: '3. Foto Kamera / File' },
                     { num: 4, title: '4. Ringkasan & Konfirmasi' },
                   ].map((s) => {
                     const active = handoverStep === s.num;
@@ -890,7 +1232,6 @@ export const OfficerDashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Banner Sukses Setelah Penyerahan */}
               {completedHandoverItem && (
                 <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-5">
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -921,21 +1262,25 @@ export const OfficerDashboardPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Tahap 1: Pilih Barang Tersimpan */}
               {handoverStep === 1 && (
                 <div className="space-y-4">
                   <h3 className="text-sm font-bold text-slate-900">
-                    Langkah 1: Pilih Barang Tersimpan yang Akan Diserahkan
+                    Pilih Barang Tersimpan di Pos {myPosName} untuk Diserahkan
                   </h3>
                   {storedItems.length === 0 ? (
                     <EmptyState
                       title="Tidak Ada Barang Tersimpan"
-                      description="Semua barang temuan telah diserahkan kepada pemiliknya."
+                      description="Semua barang temuan di pos ini telah diserahkan kepada pemiliknya."
                     />
                   ) : (
                     <div className="grid gap-4 sm:grid-cols-2">
                       {storedItems.map((item) => {
                         const loc = getLocationById(item.titikPengambilanId);
+                        const readyClaim = claims.find(
+                          (c) =>
+                            c.barangId === item.id &&
+                            c.status === 'Dapat Dilanjutkan ke Penyerahan'
+                        );
                         return (
                           <div
                             key={item.id}
@@ -955,13 +1300,15 @@ export const OfficerDashboardPage: React.FC = () => {
                                   {item.namaBarang}
                                 </p>
                                 <p className="text-xs text-slate-500">
-                                  Ditemukan {formatTanggalIndonesia(item.tanggalDitemukan)}
+                                  {readyClaim
+                                    ? `Klaim siap serah: ${readyClaim.namaPengklaim}`
+                                    : `Ditemukan ${formatTanggalIndonesia(item.tanggalDitemukan)}`}
                                 </p>
                               </div>
                             </div>
                             <button
                               type="button"
-                              onClick={() => startHandoverForItem(item)}
+                              onClick={() => startHandoverForItem(item, readyClaim)}
                               className="shrink-0 rounded-xl bg-violet-700 px-3 py-2 text-xs font-bold text-white hover:bg-violet-800"
                             >
                               Pilih
@@ -974,7 +1321,6 @@ export const OfficerDashboardPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Tahap 2: Periksa Barang & Data Penerima */}
               {handoverStep === 2 && selectedHandoverItem && (
                 <div className="grid gap-6 md:grid-cols-12">
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 md:col-span-5">
@@ -1000,7 +1346,7 @@ export const OfficerDashboardPage: React.FC = () => {
 
                   <div className="space-y-4 md:col-span-7">
                     <h3 className="text-sm font-bold text-slate-900">
-                      Langkah 2–3: Masukkan Informasi Penerima &amp; Verifikasi KTM
+                      Data Penerima &amp; Verifikasi Identitas KTM
                     </h3>
 
                     <div>
@@ -1019,7 +1365,7 @@ export const OfficerDashboardPage: React.FC = () => {
 
                     <div>
                       <label className="mb-1 block text-xs font-bold text-slate-700">
-                        NIM / Nomor Identitas *
+                        NIM / Nomor Identitas Kampus *
                       </label>
                       <input
                         type="text"
@@ -1066,10 +1412,10 @@ export const OfficerDashboardPage: React.FC = () => {
                         className="mt-0.5 h-4 w-4 rounded accent-emerald-600"
                       />
                       <span>
-                        <strong>Persetujuan Publikasi Foto Arsip:</strong> Penerima menyetujui
-                        foto dokumentasi ditampilkan pada halaman publik{' '}
-                        <em>Barang Sudah Diambil</em> (jika tidak dicentang, foto disamarkan
-                        demi privasi).
+                        <strong>Persetujuan Publikasi Foto Arsip (Opsional):</strong> Centang
+                        hanya jika penerima menyetujui fotonya tampil terbuka pada halaman{' '}
+                        <em>Barang Sudah Diambil</em>. Secara default foto disamarkan demi
+                        privasi.
                       </span>
                     </label>
 
@@ -1104,72 +1450,19 @@ export const OfficerDashboardPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Tahap 3: Dokumentasi Foto Penerima Bersama Barang */}
               {handoverStep === 3 && selectedHandoverItem && (
                 <div className="space-y-5">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">
-                      Langkah 4–5: Unggah Foto Dokumentasi Penerima Bersama Barang
+                      Unggah Foto Dokumentasi Penerima Bersama Barang
                     </h3>
                     <p className="mt-1 text-xs text-slate-600">
-                      Ambil foto penerima memegang barang yang diambil di pos, lalu unggah
-                      (JPG/PNG, maksimal 2 MB).
+                      Pilih metode <strong>Ambil Foto dengan Kamera</strong> secara langsung
+                      atau <strong>Pilih Foto dari Perangkat</strong> (JPG/PNG, maksimal 2 MB).
                     </p>
                   </div>
 
-                  <div className="grid gap-6 md:grid-cols-2">
-                    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
-                      <img
-                        src={fotoHandover}
-                        alt="Pratinjau foto dokumentasi penyerahan"
-                        className="h-64 w-full object-cover"
-                      />
-                    </div>
-
-                    <div className="space-y-4">
-                      <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-400 bg-emerald-50 px-4 py-4 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100">
-                        <Camera className="h-4 w-4" />
-                        Unggah Foto Dokumentasi Penerima + Barang
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png"
-                          onChange={handleUploadHandoverPhoto}
-                          className="hidden"
-                        />
-                      </label>
-
-                      {fotoHandoverError && (
-                        <p className="text-xs font-semibold text-rose-600">
-                          {fotoHandoverError}
-                        </p>
-                      )}
-
-                      <div>
-                        <p className="mb-1.5 text-xs font-semibold text-slate-600">
-                          Atau gunakan contoh foto dokumentasi untuk demo:
-                        </p>
-                        <div className="space-y-1.5">
-                          {SAMPLE_HANDOVER_PHOTOS.map((opt) => (
-                            <button
-                              key={opt.url}
-                              type="button"
-                              onClick={() => setFotoHandover(opt.url)}
-                              className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                                fotoHandover === opt.url
-                                  ? 'border-emerald-500 bg-emerald-50 text-emerald-900'
-                                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                              }`}
-                            >
-                              <span>{opt.label}</span>
-                              {fotoHandover === opt.url && (
-                                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  <HandoverPhotoPicker value={fotoHandover} onChange={setFotoHandover} />
 
                   <div className="flex justify-between pt-2">
                     <button
@@ -1191,12 +1484,11 @@ export const OfficerDashboardPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Tahap 4: Ringkasan & Konfirmasi Penyerahan */}
               {handoverStep === 4 && selectedHandoverItem && (
                 <div className="space-y-5">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">
-                      Langkah 6–7: Ringkasan Data Penyerahan
+                      Ringkasan Data Penyerahan
                     </h3>
                     <p className="mt-1 text-xs text-slate-600">
                       Periksa kembali seluruh data sebelum mengonfirmasi penyerahan barang.
@@ -1245,7 +1537,8 @@ export const OfficerDashboardPage: React.FC = () => {
                       <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
                         <ShieldCheck className="mb-1 inline h-4 w-4 text-emerald-700" />{' '}
                         Setelah dikonfirmasi, status barang otomatis menjadi{' '}
-                        <strong>Sudah Diambil</strong> dan berpindah ke arsip.
+                        <strong>Sudah Diambil</strong>, klaim User diperbarui menjadi{' '}
+                        <strong>Selesai</strong>, dan barang berpindah ke arsip.
                       </div>
                     </div>
                   </div>
@@ -1393,7 +1686,7 @@ export const OfficerDashboardPage: React.FC = () => {
       <ConfirmDialog
         open={confirmHandoverOpen}
         title="Konfirmasi Penyerahan Barang?"
-        description={`Barang "${selectedHandoverItem?.namaBarang ?? ''}" akan diserahkan kepada ${namaPenerima}, berstatus Sudah Diambil, dan otomatis dipindahkan dari katalog tersedia ke halaman Barang Sudah Diambil.`}
+        description={`Barang "${selectedHandoverItem?.namaBarang ?? ''}" akan diserahkan kepada ${namaPenerima}, berstatus Sudah Diambil, klaim terkait otomatis Selesai, dan barang dipindahkan dari katalog tersedia ke halaman Barang Sudah Diambil.`}
         confirmLabel="Ya, Konfirmasi Penyerahan"
         onConfirm={executeConfirmHandover}
         onCancel={() => setConfirmHandoverOpen(false)}

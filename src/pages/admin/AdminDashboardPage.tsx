@@ -814,7 +814,7 @@ export const AdminDashboardPage: React.FC = () => {
                 >
                   <option value="semua">Semua Peran</option>
                   <option value="petugas">Petugas Pos</option>
-                  <option value="mahasiswa">Mahasiswa</option>
+                  <option value="mahasiswa">User</option>
                   <option value="admin">Administrator</option>
                 </select>
               </div>
@@ -851,7 +851,7 @@ export const AdminDashboardPage: React.FC = () => {
                             }
                             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold capitalize"
                           >
-                            <option value="mahasiswa">Mahasiswa</option>
+                            <option value="mahasiswa">User</option>
                             <option value="petugas">Petugas Pos</option>
                             <option value="admin">Admin</option>
                           </select>

@@ -1,23 +1,44 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Navbar } from './components/common/Navbar';
 import { ToastContainer } from './components/common/ToastContainer';
+import { ClaimFormModal } from './components/user/ClaimFormModal';
 import { HomePage } from './pages/student/HomePage';
 import { CatalogPage } from './pages/student/CatalogPage';
 import { ClaimedArchivePage } from './pages/student/ClaimedArchivePage';
+import { UserDashboardPage } from './pages/user/UserDashboardPage';
 import { OfficerDashboardPage } from './pages/officer/OfficerDashboardPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { AuthPage } from './pages/auth/AuthPage';
+import { CompleteProfilePage } from './pages/auth/CompleteProfilePage';
 
 const AppShell: React.FC = () => {
   const { route, currentUser, setRoute } = useApp();
+  const [selectedOfficerClaimId, setSelectedOfficerClaimId] = useState<string | null>(
+    null
+  );
 
   const renderPage = () => {
     if (route === 'katalog') return <CatalogPage />;
     if (route === 'sudah-diambil') return <ClaimedArchivePage />;
     if (route === 'auth') return <AuthPage />;
+    if (route === 'lengkapi-profil') {
+      if (currentUser) return <CompleteProfilePage />;
+      return <AuthPage />;
+    }
+    if (route === 'user') {
+      if (currentUser?.peran === 'mahasiswa') return <UserDashboardPage />;
+      return <AuthPage />;
+    }
     if (route === 'petugas') {
-      if (currentUser?.peran === 'petugas') return <OfficerDashboardPage />;
+      if (currentUser?.peran === 'petugas') {
+        return (
+          <OfficerDashboardPage
+            initialClaimId={selectedOfficerClaimId}
+            onClearInitialClaim={() => setSelectedOfficerClaimId(null)}
+          />
+        );
+      }
       return <HomePage />;
     }
     if (route === 'admin') {
@@ -29,7 +50,11 @@ const AppShell: React.FC = () => {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <Navbar />
+      <Navbar
+        onSelectOfficerClaim={(klaimId) => {
+          setSelectedOfficerClaimId(klaimId);
+        }}
+      />
       <div className="flex-1">{renderPage()}</div>
 
       <footer className="border-t border-slate-200 bg-white">
@@ -69,6 +94,7 @@ const AppShell: React.FC = () => {
         </div>
       </footer>
 
+      <ClaimFormModal />
       <ToastContainer />
     </div>
   );

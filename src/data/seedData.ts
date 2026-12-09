@@ -2,6 +2,8 @@ import {
   AktivitasLog,
   Barang,
   Kategori,
+  Klaim,
+  Percakapan,
   TitikPengambilan,
   User,
 } from '../types';
@@ -61,6 +63,8 @@ export const INITIAL_USERS: User[] = [
     password: 'password123',
     peran: 'mahasiswa',
     aktif: true,
+    authProvider: 'local',
+    profilLengkap: true,
   },
   {
     id: 'usr-mhs-2',
@@ -71,6 +75,8 @@ export const INITIAL_USERS: User[] = [
     password: 'password123',
     peran: 'mahasiswa',
     aktif: true,
+    authProvider: 'local',
+    profilLengkap: true,
   },
   {
     id: 'usr-ptg-1',
@@ -81,6 +87,8 @@ export const INITIAL_USERS: User[] = [
     peran: 'petugas',
     aktif: true,
     titikPengambilanId: 'upt-lab',
+    authProvider: 'local',
+    profilLengkap: true,
   },
   {
     id: 'usr-ptg-2',
@@ -91,6 +99,8 @@ export const INITIAL_USERS: User[] = [
     peran: 'petugas',
     aktif: true,
     titikPengambilanId: 'ruang-pengajaran',
+    authProvider: 'local',
+    profilLengkap: true,
   },
   {
     id: 'usr-ptg-3',
@@ -101,6 +111,8 @@ export const INITIAL_USERS: User[] = [
     peran: 'petugas',
     aktif: true,
     titikPengambilanId: 'ruang-satpam',
+    authProvider: 'local',
+    profilLengkap: true,
   },
   {
     id: 'usr-ptg-4',
@@ -111,6 +123,8 @@ export const INITIAL_USERS: User[] = [
     peran: 'petugas',
     aktif: true,
     titikPengambilanId: 'ruang-parkir',
+    authProvider: 'local',
+    profilLengkap: true,
   },
   {
     id: 'usr-adm-1',
@@ -120,6 +134,8 @@ export const INITIAL_USERS: User[] = [
     password: 'password123',
     peran: 'admin',
     aktif: true,
+    authProvider: 'local',
+    profilLengkap: true,
   },
 ];
 
@@ -301,9 +317,137 @@ export const INITIAL_ITEMS: Barang[] = [
   },
 ];
 
+export const INITIAL_CLAIMS: Klaim[] = [
+  {
+    id: 'klm-201',
+    kodeKlaim: 'KLM-2026-201',
+    barangId: 'brg-105',
+    userId: 'usr-mhs-2',
+    namaPengklaim: 'Bagas Pratama Wijaya',
+    identitasKampus: '23.01.4988',
+    kontakPengklaim: '081234567802',
+    ciriKhusus:
+      'Flashdisk silver berisi folder tugas jaringan dengan label nama Bagas_TI, dan pada bagian belakang powerbank ada goresan halus di sudut kiri.',
+    informasiTambahan: 'Saya lupa mencabutnya setelah praktikum sesi pukul 13.00 WIB.',
+    status: 'Menunggu Pemeriksaan',
+    dibacaPetugas: false,
+    dibuatPada: '2026-12-08T10:20:00',
+    diperbaruiPada: '2026-12-08T10:20:00',
+    riwayatStatus: [
+      {
+        status: 'Menunggu Pemeriksaan',
+        waktu: '2026-12-08T10:20:00',
+        olehNama: 'Bagas Pratama Wijaya',
+        catatan: 'Klaim diajukan oleh User.',
+      },
+    ],
+  },
+  {
+    id: 'klm-202',
+    kodeKlaim: 'KLM-2026-202',
+    barangId: 'brg-102',
+    userId: 'usr-mhs-1',
+    namaPengklaim: 'Nadia Putri Maharani',
+    identitasKampus: '24.01.5102',
+    kontakPengklaim: '081234567801',
+    ciriKhusus:
+      'Di bagian dalam dompet terdapat kartu ATM biru dan foto kecil berukuran 2x3 pada slot mika.',
+    informasiTambahan: 'Siap mengambil ke Ruang Pengajaran hari ini membawa KTM asli.',
+    status: 'Dapat Dilanjutkan ke Penyerahan',
+    catatanPetugas:
+      'Ciri isi dompet sesuai dengan fisik barang. Silakan datang ke Ruang Pengajaran dengan membawa KTM asli.',
+    dibacaPetugas: true,
+    dibuatPada: '2026-12-07T09:15:00',
+    diperbaruiPada: '2026-12-07T11:00:00',
+    riwayatStatus: [
+      {
+        status: 'Menunggu Pemeriksaan',
+        waktu: '2026-12-07T09:15:00',
+        olehNama: 'Nadia Putri Maharani',
+        catatan: 'Klaim diajukan oleh User.',
+      },
+      {
+        status: 'Sedang Diverifikasi',
+        waktu: '2026-12-07T10:10:00',
+        olehNama: 'Siti Rahmawati (Petugas Pengajaran)',
+        catatan: 'Petugas memeriksa kesesuaian ciri isi dompet.',
+      },
+      {
+        status: 'Dapat Dilanjutkan ke Penyerahan',
+        waktu: '2026-12-07T11:00:00',
+        olehNama: 'Siti Rahmawati (Petugas Pengajaran)',
+        catatan:
+          'Ciri isi dompet sesuai dengan fisik barang. Silakan datang ke Ruang Pengajaran dengan membawa KTM asli.',
+      },
+    ],
+  },
+];
+
+export const INITIAL_CONVERSATIONS: Percakapan[] = [
+  {
+    id: 'chat-301',
+    barangId: 'brg-102',
+    klaimId: 'klm-202',
+    userId: 'usr-mhs-1',
+    userNama: 'Nadia Putri Maharani',
+    titikPengambilanId: 'ruang-pengajaran',
+    belumDibacaUser: 1,
+    belumDibacaPetugas: 0,
+    diperbaruiPada: '2026-12-07T11:05:00',
+    pesan: [
+      {
+        id: 'msg-1',
+        pengirimId: 'usr-mhs-1',
+        pengirimNama: 'Nadia Putri Maharani',
+        pengirimPeran: 'mahasiswa',
+        isi: 'Halo Bu/Pak, saya baru saja mengajukan klaim untuk Dompet Kulit Cokelat (AC-2026-102). Apakah hari ini bisa diambil?',
+        waktu: '2026-12-07T09:20:00',
+      },
+      {
+        id: 'msg-2',
+        pengirimId: 'usr-ptg-2',
+        pengirimNama: 'Siti Rahmawati (Petugas Pengajaran)',
+        pengirimPeran: 'petugas',
+        isi: 'Halo, ciri yang disampaikan sudah cocok. Klaim telah kami arahkan ke proses penyerahan. Silakan datang ke Ruang Pengajaran Gedung 1 Lt. 1 sebelum pukul 16.30 WIB dengan membawa KTM asli.',
+        waktu: '2026-12-07T11:05:00',
+      },
+    ],
+  },
+  {
+    id: 'chat-302',
+    barangId: 'brg-105',
+    klaimId: 'klm-201',
+    userId: 'usr-mhs-2',
+    userNama: 'Bagas Pratama Wijaya',
+    titikPengambilanId: 'upt-lab',
+    belumDibacaUser: 0,
+    belumDibacaPetugas: 1,
+    diperbaruiPada: '2026-12-08T10:25:00',
+    pesan: [
+      {
+        id: 'msg-3',
+        pengirimId: 'usr-mhs-2',
+        pengirimNama: 'Bagas Pratama Wijaya',
+        pengirimPeran: 'mahasiswa',
+        isi: 'Permisi Pak Budi, saya sudah kirim klaim Powerbank & Flashdisk (AC-2026-105). Di flashdisk ada folder tugas jaringan atas nama saya.',
+        waktu: '2026-12-08T10:25:00',
+      },
+    ],
+  },
+];
+
 export const INITIAL_LOGS: AktivitasLog[] = [
   {
     id: 'log-1',
+    waktu: '2026-12-08T10:20:00',
+    aktorNama: 'Bagas Pratama Wijaya',
+    aktorPeran: 'mahasiswa',
+    aksi: 'Pengajuan Klaim Baru',
+    detail: 'Mengajukan klaim KLM-2026-201 untuk barang AC-2026-105 (Powerbank Hitam & Flashdisk Silver) di pos UPT Lab.',
+    kategoriLog: 'klaim',
+  },
+  {
+    id: 'log-2',
     waktu: '2026-12-08T09:10:00',
     aktorNama: 'Agus Setiawan (Petugas Parkir)',
     aktorPeran: 'petugas',
@@ -312,7 +456,7 @@ export const INITIAL_LOGS: AktivitasLog[] = [
     kategoriLog: 'pendataan',
   },
   {
-    id: 'log-2',
+    id: 'log-3',
     waktu: '2026-12-07T16:40:00',
     aktorNama: 'Hendra Kusuma (Komandan Satpam)',
     aktorPeran: 'petugas',
@@ -321,7 +465,7 @@ export const INITIAL_LOGS: AktivitasLog[] = [
     kategoriLog: 'pendataan',
   },
   {
-    id: 'log-3',
+    id: 'log-4',
     waktu: '2026-12-06T10:05:00',
     aktorNama: 'Agus Setiawan (Petugas Parkir)',
     aktorPeran: 'petugas',
@@ -330,21 +474,12 @@ export const INITIAL_LOGS: AktivitasLog[] = [
     kategoriLog: 'penyerahan',
   },
   {
-    id: 'log-4',
+    id: 'log-5',
     waktu: '2026-12-05T09:30:00',
     aktorNama: 'Siti Rahmawati (Petugas Pengajaran)',
     aktorPeran: 'petugas',
     aksi: 'Penyerahan Barang Otomatis',
     detail: 'AC-2026-099 diserahkan kepada Aulia Rahma Dewi (24.01.5210) dan dipindahkan ke Arsip Barang Sudah Diambil.',
-    kategoriLog: 'penyerahan',
-  },
-  {
-    id: 'log-5',
-    waktu: '2026-12-04T13:45:00',
-    aktorNama: 'Hendra Kusuma (Komandan Satpam)',
-    aktorPeran: 'petugas',
-    aksi: 'Penyerahan Barang Otomatis',
-    detail: 'AC-2026-098 diserahkan kepada Dimas Aditya Putra (23.01.4815) dan dipindahkan ke Arsip Barang Sudah Diambil.',
     kategoriLog: 'penyerahan',
   },
 ];

@@ -62,10 +62,10 @@ export const HomePage: React.FC = () => {
                 Temukan Kembali Barang Anda di Kampus Lebih Cepat
               </h1>
               <p className="mt-4 max-w-2xl text-sm leading-relaxed text-violet-100 sm:text-base">
-                <strong>AmikomClaim</strong> memusatkan pendataan barang temuan oleh{' '}
-                <strong>Petugas Pos</strong> pada empat titik resmi kampus. Cari barang Anda
-                secara daring, cek lokasi pos penyimpanannya, lalu ambil langsung dengan membawa{' '}
-                <strong>KTM asli</strong>.
+                <strong>AmikomClaim</strong> membuka katalog barang temuan untuk seluruh
+                pengunjung tanpa perlu login terlebih dahulu. Bila menemukan barang milik
+                Anda, ajukan klaim barang, koordinasi lewat chat, dan ambil di salah satu
+                dari empat pos resmi kampus.
               </p>
 
               {/* Kolom Pencarian Barang Hilang */}
@@ -113,11 +113,11 @@ export const HomePage: React.FC = () => {
               </div>
             </div>
 
-            {/* Ringkasan Alur Sistem Singkat */}
+            {/* Ringkasan Alur Sistem */}
             <div className="lg:col-span-5">
               <div className="rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur-md sm:p-6">
                 <h2 className="text-sm font-bold tracking-wide text-amber-300 uppercase">
-                  Alur Pengambilan Barang (3 Langkah)
+                  Alur Klaim &amp; Pengambilan Barang
                 </h2>
                 <div className="mt-4 space-y-3.5">
                   <div className="flex items-start gap-3">
@@ -125,10 +125,10 @@ export const HomePage: React.FC = () => {
                       1
                     </span>
                     <div>
-                      <p className="text-sm font-bold">Petugas Mendata Barang Temuan</p>
+                      <p className="text-sm font-bold">Jelajahi Katalog Tanpa Login</p>
                       <p className="text-xs text-violet-100">
-                        Barang yang ditemukan di kampus diserahkan ke pos terdekat, difoto, dan
-                        dicatat oleh Petugas Pos.
+                        Siapa pun dapat mencari dan memeriksa foto barang temuan yang didata
+                        Petugas Pos pada empat lokasi resmi.
                       </p>
                     </div>
                   </div>
@@ -137,10 +137,10 @@ export const HomePage: React.FC = () => {
                       2
                     </span>
                     <div>
-                      <p className="text-sm font-bold">Mahasiswa Mencari di Katalog</p>
+                      <p className="text-sm font-bold">Klik Klaim Barang &amp; Masuk Akun</p>
                       <p className="text-xs text-violet-100">
-                        Cek foto, ciri barang, dan pos penyimpanan tanpa perlu mengisi formulir
-                        klaim daring.
+                        Login dengan email atau Google saat akan mengklaim, isi ciri khusus,
+                        dan hubungi Petugas Pos melalui chat jika perlu.
                       </p>
                     </div>
                   </div>
@@ -149,10 +149,10 @@ export const HomePage: React.FC = () => {
                       3
                     </span>
                     <div>
-                      <p className="text-sm font-bold">Verifikasi KTM &amp; Dokumentasi di Pos</p>
+                      <p className="text-sm font-bold">Verifikasi &amp; Dokumentasi di Pos</p>
                       <p className="text-xs text-violet-100">
-                        Datang ke pos resmi membawa KTM. Setelah diserahkan &amp; difoto, data
-                        otomatis pindah ke arsip Barang Sudah Diambil.
+                        Petugas memverifikasi klaim dan menyerahkan barang dengan foto
+                        dokumentasi; status otomatis berpindah ke Barang Sudah Diambil.
                       </p>
                     </div>
                   </div>
@@ -213,7 +213,8 @@ export const HomePage: React.FC = () => {
               Barang Temuan Terbaru
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Menampilkan barang yang masih tersimpan dan siap diambil pemiliknya di pos resmi.
+              Klik barang untuk melihat ciri lengkap, lokasi pos penyimpanan, atau mengajukan
+              klaim.
             </p>
           </div>
           <button
@@ -298,8 +299,8 @@ export const HomePage: React.FC = () => {
               Lokasi Pengumpulan &amp; Pengambilan Barang
             </h2>
             <p className="mt-1.5 text-sm text-slate-600">
-              Jika Anda menemukan barang, serahkan langsung ke salah satu dari empat pos resmi
-              berikut. Pemilik dapat mengambil barang dengan membawa KTM asli.
+              Barang temuan dikelola oleh Petugas Pos pada empat pos resmi berikut. Setelah
+              klaim diverifikasi, serah terima dilakukan langsung di pos terkait.
             </p>
           </div>
 
