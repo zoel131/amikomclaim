@@ -3,7 +3,6 @@ import { Calendar, Filter, MapPin, RotateCcw, Search, Tag } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Barang } from '../../types';
 import { formatTanggalIndonesia } from '../../utils/validators';
-import { StatusBadge } from '../../components/common/StatusBadge';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ItemDetailModal } from '../../components/common/ItemDetailModal';
 
@@ -198,9 +197,6 @@ export const CatalogPage: React.FC = () => {
                     alt={item.namaBarang}
                     className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                   />
-                  <div className="absolute top-3 left-3">
-                    <StatusBadge status={item.status} locationName={loc.nama} />
-                  </div>
                   <span className="absolute right-3 bottom-3 rounded-lg bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-xs">
                     {item.kodeBarang}
                   </span>

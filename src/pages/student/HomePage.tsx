@@ -16,7 +16,6 @@ import {
 import { useApp } from '../../context/AppContext';
 import { Barang } from '../../types';
 import { formatTanggalIndonesia } from '../../utils/validators';
-import { StatusBadge } from '../../components/common/StatusBadge';
 import { ItemDetailModal } from '../../components/common/ItemDetailModal';
 import { EmptyState } from '../../components/common/EmptyState';
 
@@ -253,9 +252,6 @@ export const HomePage: React.FC = () => {
                       alt={item.namaBarang}
                       className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                     />
-                    <div className="absolute top-3 left-3">
-                      <StatusBadge status={item.status} locationName={loc.nama} />
-                    </div>
                   </div>
                   <div className="flex flex-1 flex-col justify-between p-5">
                     <div>

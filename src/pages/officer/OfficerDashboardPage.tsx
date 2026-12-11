@@ -695,6 +695,24 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                                     {activeClaim.namaPengklaim}
                                   </p>
                                 </div>
+                                {activeClaim.identitasKampus && (
+                                  <div>
+                                    <p className="text-[11px] text-slate-500">
+                                      NIM / Identitas Kampus
+                                    </p>
+                                    <p className="font-bold text-slate-900">
+                                      {activeClaim.identitasKampus}
+                                    </p>
+                                  </div>
+                                )}
+                                {activeClaim.kontakPengklaim && (
+                                  <div>
+                                    <p className="text-[11px] text-slate-500">Nomor Telepon</p>
+                                    <p className="font-bold text-slate-900">
+                                      {activeClaim.kontakPengklaim}
+                                    </p>
+                                  </div>
+                                )}
                                 <p className="text-[11px] leading-relaxed text-slate-500">
                                   Pencocokan klaim mengutamakan kesesuaian ciri khusus barang, serta verifikasi identitas asli saat pengambilan di pos.
                                 </p>

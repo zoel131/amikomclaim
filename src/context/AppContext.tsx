@@ -170,6 +170,8 @@ export interface NewOfficerInput {
 export interface SubmitClaimInput {
   barangId: string;
   ciriKhusus: string;
+  identitasKampus?: string;
+  kontakPengklaim?: string;
   informasiTambahan?: string;
 }
 
@@ -842,8 +844,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       barangId: item.id,
       userId: currentUser.id,
       namaPengklaim: currentUser.nama,
-      identitasKampus: currentUser.nim?.trim() || undefined,
-      kontakPengklaim: currentUser.noTelepon?.trim() || undefined,
+      identitasKampus: (input.identitasKampus ?? currentUser.nim ?? '').trim() || undefined,
+      kontakPengklaim: (input.kontakPengklaim ?? currentUser.noTelepon ?? '').trim() || undefined,
       ciriKhusus: input.ciriKhusus.trim(),
       informasiTambahan: input.informasiTambahan?.trim() || undefined,
       status: 'Menunggu Pemeriksaan',

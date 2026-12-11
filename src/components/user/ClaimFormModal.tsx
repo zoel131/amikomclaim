@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, HandHeart, Loader2, MapPin, UserCheck, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -16,9 +16,18 @@ export const ClaimFormModal: React.FC = () => {
   } = useApp();
 
   const [ciriKhusus, setCiriKhusus] = useState('');
+  const [identitasKampus, setIdentitasKampus] = useState(currentUser?.nim ?? '');
+  const [kontakPengklaim, setKontakPengklaim] = useState(currentUser?.noTelepon ?? '');
   const [informasiTambahan, setInformasiTambahan] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (activeClaimBarangId && currentUser) {
+      setIdentitasKampus(currentUser.nim ?? '');
+      setKontakPengklaim(currentUser.noTelepon ?? '');
+    }
+  }, [activeClaimBarangId, currentUser]);
 
   if (!activeClaimBarangId || !currentUser) return null;
 
@@ -43,6 +52,8 @@ export const ClaimFormModal: React.FC = () => {
       const res = submitClaim({
         barangId: item.id,
         ciriKhusus,
+        identitasKampus,
+        kontakPengklaim,
         informasiTambahan,
       });
       setSubmitting(false);
@@ -51,6 +62,8 @@ export const ClaimFormModal: React.FC = () => {
         return;
       }
       setCiriKhusus('');
+      setIdentitasKampus('');
+      setKontakPengklaim('');
       setInformasiTambahan('');
       setUserDashboardTab('klaim');
       setRoute('user');
@@ -146,6 +159,34 @@ export const ClaimFormModal: React.FC = () => {
               {error}
             </div>
           )}
+
+          {/* NIM & No. Telepon Opsional */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-slate-800">
+                NIM / Identitas Kampus (Opsional)
+              </label>
+              <input
+                type="text"
+                value={identitasKampus}
+                onChange={(e) => setIdentitasKampus(e.target.value)}
+                placeholder="Contoh: 24.01.5102"
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-violet-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-slate-800">
+                Nomor Telepon (Opsional)
+              </label>
+              <input
+                type="tel"
+                value={kontakPengklaim}
+                onChange={(e) => setKontakPengklaim(e.target.value)}
+                placeholder="Contoh: 08xxxxxxxxxx"
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-violet-600 focus:outline-none"
+              />
+            </div>
+          </div>
 
           {/* Ciri Khusus */}
           <div>
