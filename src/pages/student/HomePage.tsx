@@ -55,7 +55,7 @@ export const HomePage: React.FC = () => {
             <div className="lg:col-span-7">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-amber-300 backdrop-blur-xs">
                 <ShieldCheck className="h-4 w-4" />
-                Pusat Layanan Barang Hilang Resmi • Universitas Amikom Yogyakarta
+                Pusat Layanan Barang Hilang • Universitas Amikom Yogyakarta
               </div>
 
               <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
@@ -64,8 +64,8 @@ export const HomePage: React.FC = () => {
               <p className="mt-4 max-w-2xl text-sm leading-relaxed text-violet-100 sm:text-base">
                 <strong>AmikomClaim</strong> membuka katalog barang temuan untuk seluruh
                 pengunjung tanpa perlu login terlebih dahulu. Bila menemukan barang milik
-                Anda, ajukan klaim barang dan ambil di salah satu dari empat pos resmi
-                kampus, atau tanyakan informasi layanan melalui Chat Umum.
+                Anda, login dan ajukan klaim barang lalu ambil di salah satu dari empat pos
+                resmi kampus, atau tanyakan informasi layanan melalui Chat Umum.
               </p>
 
               {/* Kolom Pencarian Barang Hilang */}
@@ -121,7 +121,7 @@ export const HomePage: React.FC = () => {
                 </h2>
                 <div className="mt-4 space-y-3.5">
                   <div className="flex items-start gap-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-xs font-extrabold text-violet-900">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-xs font-extrabold text-slate-950">
                       1
                     </span>
                     <div>
@@ -133,7 +133,7 @@ export const HomePage: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-xs font-extrabold text-violet-900">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-xs font-extrabold text-slate-950">
                       2
                     </span>
                     <div>
