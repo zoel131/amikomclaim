@@ -531,7 +531,10 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                             </p>
                           </div>
                         </div>
-                        <StatusBadge status={item.status} />
+                        <StatusBadge
+                          status={item.status}
+                          locationName={getLocationById(item.titikPengambilanId).nama}
+                        />
                       </div>
                     ))}
                   </div>
@@ -1105,7 +1108,10 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                             {getLocationById(item.titikPengambilanId).nama}
                           </td>
                           <td className="px-3 py-3">
-                            <StatusBadge status={item.status} />
+                            <StatusBadge
+                              status={item.status}
+                              locationName={getLocationById(item.titikPengambilanId).nama}
+                            />
                           </td>
                           <td className="px-3 py-3">
                             <div className="flex items-center justify-end gap-1.5">

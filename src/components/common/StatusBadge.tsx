@@ -4,9 +4,14 @@ import { StatusBarang, StatusKlaim } from '../../types';
 interface StatusBadgeProps {
   status: StatusBarang;
   size?: 'sm' | 'md';
+  locationName?: string;
 }
 
-export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'sm' }) => {
+export const StatusBadge: React.FC<StatusBadgeProps> = ({
+  status,
+  size = 'sm',
+  locationName,
+}) => {
   const padding = size === 'sm' ? 'px-2.5 py-0.5 text-xs' : 'px-3 py-1 text-xs sm:text-sm';
 
   if (status === 'Sudah Diambil') {
@@ -36,7 +41,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'sm' })
       className={`inline-flex items-center gap-1.5 rounded-full font-semibold bg-violet-50 text-violet-800 ring-1 ring-inset ring-violet-700/20 ${padding}`}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-violet-600" />
-      Tersimpan di Pos
+      {locationName ? `Tersimpan di ${locationName}` : 'Tersimpan di Pos'}
     </span>
   );
 };

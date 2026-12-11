@@ -190,7 +190,7 @@ export const UserDashboardPage: React.FC = () => {
                                 {klm.kodeKlaim}
                               </span>
                               <ClaimStatusBadge status={klm.status} />
-                              <StatusBadge status={item.status} />
+                              <StatusBadge status={item.status} locationName={loc.nama} />
                             </div>
                             <h2 className="mt-1 text-base font-extrabold text-slate-900">
                               {item.namaBarang}

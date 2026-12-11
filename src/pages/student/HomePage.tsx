@@ -254,7 +254,7 @@ export const HomePage: React.FC = () => {
                       className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                     />
                     <div className="absolute top-3 left-3">
-                      <StatusBadge status={item.status} />
+                      <StatusBadge status={item.status} locationName={loc.nama} />
                     </div>
                   </div>
                   <div className="flex flex-1 flex-col justify-between p-5">
