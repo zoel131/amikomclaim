@@ -21,6 +21,7 @@ export const AuthPage: React.FC = () => {
     login,
     registerUser,
     completeGoogleLogin,
+    triggerDemoGoogleLogin,
     clearPendingAction,
   } = useApp();
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -48,37 +49,33 @@ export const AuthPage: React.FC = () => {
 
   const googleConfigured = isGoogleAuthConfigured();
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
     setGoogleFeedback('');
     setAuthLoading(true);
-    window.setTimeout(() => {
-      const res = login(loginEmail, loginPassword);
-      setAuthLoading(false);
-      if (!res.ok && res.error) {
-        setLoginError(res.error);
-      }
-    }, 200);
+    const res = await login(loginEmail, loginPassword);
+    setAuthLoading(false);
+    if (!res.ok && res.error) {
+      setLoginError(res.error);
+    }
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setRegError('');
     setGoogleFeedback('');
     setAuthLoading(true);
-    window.setTimeout(() => {
-      const res = registerUser({
-        nama: regNama,
-        nim: regNim,
-        email: regEmail,
-        password: regPassword,
-      });
-      setAuthLoading(false);
-      if (!res.ok && res.error) {
-        setRegError(res.error);
-      }
-    }, 200);
+    const res = await registerUser({
+      nama: regNama,
+      nim: regNim,
+      email: regEmail,
+      password: regPassword,
+    });
+    setAuthLoading(false);
+    if (!res.ok && res.error) {
+      setRegError(res.error);
+    }
   };
 
   const handleGoogleAuth = async () => {
@@ -87,20 +84,17 @@ export const AuthPage: React.FC = () => {
     setRegError('');
     setGoogleLoading(true);
     const res = await signInWithGoogleOAuth();
-    setGoogleLoading(false);
     if (!res.ok || !res.user) {
+      setGoogleLoading(false);
       setGoogleFeedback(res.error ?? 'Autentikasi Google gagal.');
       return;
     }
-    completeGoogleLogin(res.user);
+    await completeGoogleLogin(res.user);
+    setGoogleLoading(false);
   };
 
   const handleDemoGoogleTest = () => {
-    completeGoogleLogin({
-      email: `user.google.${Date.now().toString().slice(-4)}@gmail.com`,
-      nama: 'Pengguna Google Demo',
-      googleSub: `demo-sub-${Date.now()}`,
-    });
+    void triggerDemoGoogleLogin();
   };
 
   const fillDemoAccount = (email: string) => {

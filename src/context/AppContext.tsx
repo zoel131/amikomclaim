@@ -1,15 +1,13 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   AktivitasLog,
   Barang,
-  DataPenyerahan,
   Kategori,
   Klaim,
   LokasiId,
   PageRoute,
   PendingAction,
   Percakapan,
-  PesanChat,
   Role,
   StatusBarang,
   StatusKlaim,
@@ -17,54 +15,11 @@ import {
   ToastMessage,
   User,
 } from '../types';
-import {
-  INITIAL_CATEGORIES,
-  INITIAL_CLAIMS,
-  INITIAL_CONVERSATIONS,
-  INITIAL_ITEMS,
-  INITIAL_LOGS,
-  INITIAL_USERS,
-  OFFICIAL_LOCATIONS,
-} from '../data/seedData';
+import { INITIAL_CATEGORIES, OFFICIAL_LOCATIONS } from '../data/seedData';
+import { apiRequest, getOrCreateGuestSessionId } from '../services/api';
 
-const STORAGE_KEY = 'amikomclaim_state_v3';
-const LEGACY_STORAGE_KEY = 'amikomclaim_state_v2';
 const PENDING_ACTION_KEY = 'amikomclaim_pending_action';
-const GUEST_SESSION_KEY = 'amikomclaim_guest_session_id';
 const GUEST_NAME_KEY = 'amikomclaim_guest_name';
-
-function normalizeConversations(rawList: unknown[]): Percakapan[] {
-  return rawList.map((raw) => {
-    const c = raw as Partial<Percakapan> & { barangId?: string };
-    return {
-      id: String(c.id ?? `chat-${Date.now()}`),
-      barangId: c.barangId,
-      klaimId: c.klaimId,
-      tipePengirim: c.tipePengirim ?? 'user',
-      guestSessionId: c.guestSessionId,
-      userId: c.userId,
-      userNama: String(c.userNama ?? 'Pengunjung'),
-      topik: c.topik ?? 'Pertanyaan Umum',
-      titikPengambilanId: c.titikPengambilanId,
-      pesan: Array.isArray(c.pesan) ? c.pesan : [],
-      belumDibacaUser: Number(c.belumDibacaUser ?? 0),
-      belumDibacaPetugas: Number(c.belumDibacaPetugas ?? 0),
-      diperbaruiPada: String(c.diperbaruiPada ?? new Date().toISOString()),
-    };
-  });
-}
-
-function getOrCreateGuestSessionId(): string {
-  try {
-    const existing = localStorage.getItem(GUEST_SESSION_KEY);
-    if (existing && existing.trim()) return existing;
-    const created = `guest-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    localStorage.setItem(GUEST_SESSION_KEY, created);
-    return created;
-  } catch {
-    return `guest-fallback-${Date.now()}`;
-  }
-}
 
 function loadInitialGuestName(): string {
   try {
@@ -72,53 +27,6 @@ function loadInitialGuestName(): string {
   } catch {
     return '';
   }
-}
-
-interface PersistedState {
-  items: Barang[];
-  categories: Kategori[];
-  users: User[];
-  locations: TitikPengambilan[];
-  claims: Klaim[];
-  conversations: Percakapan[];
-  logs: AktivitasLog[];
-  currentUserId: string;
-}
-
-function loadInitialState(): PersistedState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as PersistedState;
-      if (
-        Array.isArray(parsed.items) &&
-        Array.isArray(parsed.categories) &&
-        Array.isArray(parsed.users) &&
-        Array.isArray(parsed.locations) &&
-        parsed.locations.length === 4 &&
-        Array.isArray(parsed.claims) &&
-        Array.isArray(parsed.conversations)
-      ) {
-        return {
-          ...parsed,
-          conversations: normalizeConversations(parsed.conversations),
-        };
-      }
-    }
-  } catch {
-    // Abaikan error localStorage dan gunakan seed default
-  }
-  return {
-    items: INITIAL_ITEMS,
-    categories: INITIAL_CATEGORIES,
-    users: INITIAL_USERS,
-    locations: OFFICIAL_LOCATIONS,
-    claims: INITIAL_CLAIMS,
-    conversations: INITIAL_CONVERSATIONS,
-    logs: INITIAL_LOGS,
-    // Pengunjung awal bersifat publik (belum login) agar katalog terbuka tanpa login
-    currentUserId: '',
-  };
 }
 
 function loadPendingAction(): PendingAction | null {
@@ -179,6 +87,8 @@ export interface GoogleUserPayload {
   email: string;
   nama: string;
   googleSub: string;
+  existingUser?: User;
+  needsProfile?: boolean;
 }
 
 export type OfficerTab =
@@ -197,6 +107,21 @@ export interface GeneralConversationOptions {
   forceNew?: boolean;
 }
 
+interface BootstrapResponse {
+  ok: boolean;
+  data: {
+    currentUser: User | null;
+    items: Barang[];
+    categories: Kategori[];
+    locations: TitikPengambilan[];
+    claims: Klaim[];
+    conversations: Percakapan[];
+    users: User[];
+    logs: AktivitasLog[];
+    demoMode: boolean;
+  };
+}
+
 interface AppContextValue {
   items: Barang[];
   categories: Kategori[];
@@ -206,6 +131,7 @@ interface AppContextValue {
   conversations: Percakapan[];
   logs: AktivitasLog[];
   currentUser: User | null;
+  demoMode: boolean;
   guestSessionId: string;
   guestName: string;
   setGuestName: (name: string) => void;
@@ -231,40 +157,66 @@ interface AppContextValue {
   setCatalogFilters: (opts: { query?: string; category?: string; location?: string }) => void;
   pushToast: (type: ToastMessage['type'], title: string, description?: string) => void;
   dismissToast: (id: string) => void;
-  switchDemoRole: (role: Role | 'guest', lokasiId?: LokasiId) => void;
-  login: (email: string, password: string) => { ok: boolean; error?: string };
-  registerUser: (input: RegisterUserInput) => { ok: boolean; error?: string };
-  completeGoogleLogin: (payload: GoogleUserPayload) => { needsProfile: boolean };
-  completeUserProfile: (input: { nama: string; nim: string; noTelepon?: string }) => { ok: boolean; error?: string };
-  updateUserProfile: (input: { nama: string; nim: string; noTelepon?: string }) => { ok: boolean; error?: string };
-  logout: () => void;
+  switchDemoRole: (role: Role | 'guest', lokasiId?: LokasiId) => Promise<void>;
+  login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  registerUser: (input: RegisterUserInput) => Promise<{ ok: boolean; error?: string }>;
+  completeGoogleLogin: (payload: GoogleUserPayload) => Promise<{ needsProfile: boolean }>;
+  triggerDemoGoogleLogin: () => Promise<void>;
+  completeUserProfile: (input: {
+    nama: string;
+    nim: string;
+    noTelepon?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  updateUserProfile: (input: {
+    nama: string;
+    nim: string;
+    noTelepon?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  logout: () => Promise<void>;
   startClaimFlow: (barangId: string) => void;
-  submitClaim: (input: SubmitClaimInput) => { ok: boolean; error?: string; klaim?: Klaim };
-  markClaimReadByOfficer: (klaimId: string) => void;
+  submitClaim: (
+    input: SubmitClaimInput
+  ) => Promise<{ ok: boolean; error?: string; klaim?: Klaim }>;
+  markClaimReadByOfficer: (klaimId: string) => Promise<void>;
   updateClaimStatus: (
     klaimId: string,
     status: StatusKlaim,
     catatanPetugas?: string
-  ) => { ok: boolean; error?: string };
-  openOrCreateGeneralConversation: (opts?: GeneralConversationOptions) => Percakapan;
-  sendChatMessage: (percakapanId: string, isi: string) => { ok: boolean; error?: string };
-  markConversationRead: (percakapanId: string) => void;
-  refreshStateFromStorage: () => void;
-  addFoundItem: (input: NewItemInput) => Barang;
-  updateItem: (id: string, patch: Partial<Omit<Barang, 'id' | 'kodeBarang'>>) => void;
-  updateItemStatus: (id: string, status: StatusBarang) => void;
-  deleteItem: (id: string) => void;
-  serahkanBarang: (input: HandoverInput) => Barang | null;
-  toggleArchivePrivacy: (barangId: string, izinPublikasiFoto: boolean) => void;
-  addCategory: (nama: string) => { ok: boolean; error?: string };
-  updateCategory: (id: string, nama: string) => { ok: boolean; error?: string };
-  deleteCategory: (id: string) => { ok: boolean; error?: string };
-  addOfficer: (input: NewOfficerInput) => { ok: boolean; error?: string };
-  updateUserRoleAndLocation: (userId: string, peran: Role, titikPengambilanId?: LokasiId) => void;
-  toggleUserActive: (userId: string) => void;
-  resetUserPassword: (userId: string) => void;
-  updateLocationDetails: (id: LokasiId, patch: Pick<TitikPengambilan, 'lokasi' | 'jamOperasional' | 'keterangan'>) => void;
-  resetDemoData: () => void;
+  ) => Promise<{ ok: boolean; error?: string }>;
+  openOrCreateGeneralConversation: (
+    opts?: GeneralConversationOptions
+  ) => Promise<Percakapan | null>;
+  sendChatMessage: (
+    percakapanId: string,
+    isi: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  markConversationRead: (percakapanId: string) => Promise<void>;
+  refreshStateFromStorage: () => Promise<void>;
+  addFoundItem: (input: NewItemInput) => Promise<Barang | null>;
+  updateItem: (
+    id: string,
+    patch: Partial<Omit<Barang, 'id' | 'kodeBarang'>>
+  ) => Promise<void>;
+  updateItemStatus: (id: string, status: StatusBarang) => Promise<void>;
+  deleteItem: (id: string) => Promise<void>;
+  serahkanBarang: (input: HandoverInput) => Promise<Barang | null>;
+  toggleArchivePrivacy: (barangId: string, izinPublikasiFoto: boolean) => Promise<void>;
+  addCategory: (nama: string) => Promise<{ ok: boolean; error?: string }>;
+  updateCategory: (id: string, nama: string) => Promise<{ ok: boolean; error?: string }>;
+  deleteCategory: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  addOfficer: (input: NewOfficerInput) => Promise<{ ok: boolean; error?: string }>;
+  updateUserRoleAndLocation: (
+    userId: string,
+    peran: Role,
+    titikPengambilanId?: LokasiId
+  ) => Promise<void>;
+  toggleUserActive: (userId: string) => Promise<void>;
+  resetUserPassword: (userId: string) => Promise<void>;
+  updateLocationDetails: (
+    id: LokasiId,
+    patch: Pick<TitikPengambilan, 'lokasi' | 'jamOperasional' | 'keterangan'>
+  ) => Promise<void>;
+  resetDemoData: () => Promise<void>;
   getLocationById: (id: LokasiId) => TitikPengambilan;
   getCategoryName: (id: string) => string;
   getUnreadOfficerClaimsCount: (lokasiId?: LokasiId) => number;
@@ -274,23 +226,23 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [initial] = useState<PersistedState>(() => loadInitialState());
-  const [items, setItems] = useState<Barang[]>(initial.items);
-  const [categories, setCategories] = useState<Kategori[]>(initial.categories);
-  const [users, setUsers] = useState<User[]>(initial.users);
-  const [locations, setLocations] = useState<TitikPengambilan[]>(initial.locations);
-  const [claims, setClaims] = useState<Klaim[]>(initial.claims);
-  const [conversations, setConversations] = useState<Percakapan[]>(initial.conversations);
-  const conversationsRef = useRef<Percakapan[]>(initial.conversations);
-  conversationsRef.current = conversations;
-  const [logs, setLogs] = useState<AktivitasLog[]>(initial.logs);
-  const [currentUserId, setCurrentUserId] = useState<string>(initial.currentUserId);
+  const [items, setItems] = useState<Barang[]>([]);
+  const [categories, setCategories] = useState<Kategori[]>(INITIAL_CATEGORIES);
+  const [users, setUsers] = useState<User[]>([]);
+  const [locations, setLocations] = useState<TitikPengambilan[]>(OFFICIAL_LOCATIONS);
+  const [claims, setClaims] = useState<Klaim[]>([]);
+  const [conversations, setConversations] = useState<Percakapan[]>([]);
+  const [logs, setLogs] = useState<AktivitasLog[]>([]);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [demoMode, setDemoMode] = useState<boolean>(true);
   const [route, setRoute] = useState<PageRoute>('beranda');
   const [catalogQuery, setCatalogQuery] = useState<string>('');
   const [catalogCategory, setCatalogCategory] = useState<string>('semua');
   const [catalogLocation, setCatalogLocation] = useState<string>('semua');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [pendingAction, setPendingActionState] = useState<PendingAction | null>(() => loadPendingAction());
+  const [pendingAction, setPendingActionState] = useState<PendingAction | null>(() =>
+    loadPendingAction()
+  );
   const [activeClaimBarangId, setActiveClaimBarangId] = useState<string | null>(null);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [userDashboardTab, setUserDashboardTab] = useState<'klaim' | 'chat' | 'profil'>('klaim');
@@ -298,8 +250,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [guestSessionId] = useState<string>(() => getOrCreateGuestSessionId());
   const [guestName, setGuestNameState] = useState<string>(() => loadInitialGuestName());
   const [globalChatOpen, setGlobalChatOpen] = useState<boolean>(false);
-
-  const currentUser = users.find((u) => u.id === currentUserId) ?? null;
 
   const setGuestName = (name: string) => {
     setGuestNameState(name);
@@ -309,53 +259,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Abaikan error penyimpanan
     }
   };
-
-  const refreshStateFromStorage = () => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as PersistedState;
-      if (Array.isArray(parsed.conversations)) {
-        setConversations(normalizeConversations(parsed.conversations));
-      }
-      if (Array.isArray(parsed.claims)) {
-        setClaims(parsed.claims);
-      }
-      if (Array.isArray(parsed.items)) {
-        setItems(parsed.items);
-      }
-    } catch {
-      // Abaikan error sinkronisasi
-    }
-  };
-
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY) {
-        refreshStateFromStorage();
-      }
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
-
-  useEffect(() => {
-    try {
-      const payload: PersistedState = {
-        items,
-        categories,
-        users,
-        locations,
-        claims,
-        conversations,
-        logs,
-        currentUserId,
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    } catch {
-      // Abaikan jika kuota penyimpanan penuh
-    }
-  }, [items, categories, users, locations, claims, conversations, logs, currentUserId]);
 
   const setPendingAction = (action: PendingAction | null) => {
     setPendingActionState(action);
@@ -384,29 +287,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  const appendLog = (
-    aksi: string,
-    detail: string,
-    kategoriLog: AktivitasLog['kategoriLog'],
-    actorOverride?: { nama: string; peran: Role }
-  ) => {
-    const actor = actorOverride ?? {
-      nama: currentUser?.nama ?? 'Sistem',
-      peran: currentUser?.peran ?? 'admin',
-    };
-    const entry: AktivitasLog = {
-      id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-      waktu: new Date().toISOString(),
-      aktorNama: actor.nama,
-      aktorPeran: actor.peran,
-      aksi,
-      detail,
-      kategoriLog,
-    };
-    setLogs((prev) => [entry, ...prev]);
+  const refreshBootstrap = async (): Promise<BootstrapResponse['data'] | null> => {
+    const res = await apiRequest<BootstrapResponse>('/api/bootstrap');
+    if (!res.ok || !res.data?.data) {
+      if (res.error) {
+        pushToast('error', 'Koneksi Backend MySQL', res.error);
+      }
+      return null;
+    }
+    const d = res.data.data;
+    setCurrentUser(d.currentUser);
+    setItems(d.items);
+    setCategories(d.categories);
+    setLocations(d.locations.length > 0 ? d.locations : OFFICIAL_LOCATIONS);
+    setClaims(d.claims);
+    setConversations(d.conversations);
+    setUsers(d.users);
+    setLogs(d.logs);
+    setDemoMode(d.demoMode);
+    return d;
   };
 
-  const navigateToCatalog = (opts?: { query?: string; category?: string; location?: string }) => {
+  const refreshStateFromStorage = async () => {
+    await refreshBootstrap();
+  };
+
+  useEffect(() => {
+    void refreshBootstrap();
+  }, []);
+
+  const navigateToCatalog = (opts?: {
+    query?: string;
+    category?: string;
+    location?: string;
+  }) => {
     setCatalogQuery(opts?.query ?? '');
     setCatalogCategory(opts?.category ?? 'semua');
     setCatalogLocation(opts?.location ?? 'semua');
@@ -414,7 +328,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const setCatalogFilters = (opts: { query?: string; category?: string; location?: string }) => {
+  const setCatalogFilters = (opts: {
+    query?: string;
+    category?: string;
+    location?: string;
+  }) => {
     if (opts.query !== undefined) setCatalogQuery(opts.query);
     if (opts.category !== undefined) setCatalogCategory(opts.category);
     if (opts.location !== undefined) setCatalogLocation(opts.location);
@@ -443,28 +361,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const switchDemoRole = (role: Role | 'guest', lokasiId?: LokasiId) => {
+  const switchDemoRole = async (role: Role | 'guest', lokasiId?: LokasiId) => {
     setPendingAction(null);
     setActiveClaimBarangId(null);
-    if (role === 'guest') {
-      setCurrentUserId('');
-      setActiveChatId(null);
+    setActiveChatId(null);
+
+    const res = await apiRequest<{ ok: boolean; user: User | null }>(
+      '/api/auth/demo-switch',
+      {
+        method: 'POST',
+        body: JSON.stringify({ role, lokasiId }),
+      }
+    );
+    if (!res.ok) {
+      pushToast('error', 'Gagal Ganti Peran', res.error);
+      return;
+    }
+
+    const d = await refreshBootstrap();
+    if (role === 'guest' || !d?.currentUser) {
       setRoute('beranda');
       pushToast('info', 'Mode Pengunjung Publik', 'Katalog terbuka tanpa perlu masuk akun.');
       return;
     }
-    const target =
-      role === 'petugas' && lokasiId
-        ? users.find((u) => u.peran === 'petugas' && u.titikPengambilanId === lokasiId && u.aktif)
-        : users.find((u) => u.peran === role && u.aktif) ??
-          users.find((u) => u.peran === role);
-    if (!target) return;
-    setCurrentUserId(target.id);
-    setActiveChatId(null);
-    if (role === 'mahasiswa') {
+
+    const target = d.currentUser;
+    if (target.peran === 'mahasiswa') {
       setUserDashboardTab('klaim');
       setRoute('user');
-    } else if (role === 'petugas') {
+    } else if (target.peran === 'petugas') {
       setOfficerDashboardTab('ringkasan');
       setRoute('petugas');
     } else {
@@ -473,219 +398,150 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     pushToast(
       'info',
       `Beralih ke mode ${
-        role === 'mahasiswa' ? 'User' : role === 'petugas' ? 'Petugas Pos' : 'Administrator'
+        target.peran === 'mahasiswa'
+          ? 'User'
+          : target.peran === 'petugas'
+            ? 'Petugas Pos'
+            : 'Administrator'
       }`,
       `Aktif sebagai ${target.nama}`
     );
   };
 
-  const login = (email: string, password: string): { ok: boolean; error?: string } => {
-    const normalized = email.trim().toLowerCase();
-    const user = users.find((u) => u.email.toLowerCase() === normalized);
-    if (!user) {
-      return { ok: false, error: 'Email atau kata sandi tidak sesuai.' };
+  const login = async (
+    email: string,
+    password: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await apiRequest<{ ok: boolean; user: User }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    if (!res.ok || !res.data?.user) {
+      return { ok: false, error: res.error ?? 'Email atau kata sandi tidak sesuai.' };
     }
-    if (user.authProvider === 'google' && !user.password) {
-      return {
-        ok: false,
-        error: 'Akun ini terdaftar menggunakan Google. Silakan klik "Masuk dengan Google".',
-      };
-    }
-    if (user.password !== password) {
-      return { ok: false, error: 'Email atau kata sandi tidak sesuai.' };
-    }
-    if (!user.aktif) {
-      return { ok: false, error: 'Akun Anda berstatus nonaktif. Hubungi Administrator.' };
-    }
-    setCurrentUserId(user.id);
-    pushToast('success', 'Berhasil Masuk', `Selamat datang, ${user.nama}.`);
-    if (user.peran === 'mahasiswa' && user.profilLengkap === false) {
+
+    const d = await refreshBootstrap();
+    const loggedInUser = d?.currentUser ?? res.data.user;
+    pushToast('success', 'Berhasil Masuk', `Selamat datang, ${loggedInUser.nama}.`);
+
+    if (loggedInUser.peran === 'mahasiswa' && loggedInUser.profilLengkap === false) {
       setRoute('lengkapi-profil');
     } else {
-      resumePendingAfterAuth(user);
+      resumePendingAfterAuth(loggedInUser);
     }
     return { ok: true };
   };
 
-  const registerUser = (input: RegisterUserInput): { ok: boolean; error?: string } => {
-    const emailClean = input.email.trim().toLowerCase();
-    const nimClean = input.nim.trim();
-    if (
-      !input.nama.trim() ||
-      !nimClean ||
-      !emailClean ||
-      input.password.length < 6
-    ) {
-      return {
-        ok: false,
-        error: 'Lengkapi seluruh data User dengan kata sandi minimal 6 karakter.',
-      };
+  const registerUser = async (
+    input: RegisterUserInput
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await apiRequest<{ ok: boolean; user: User }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    if (!res.ok || !res.data?.user) {
+      return { ok: false, error: res.error ?? 'Gagal mendaftarkan akun User.' };
     }
-    if (users.some((u) => u.email.toLowerCase() === emailClean)) {
-      return { ok: false, error: 'Email sudah terdaftar di sistem.' };
-    }
-    if (users.some((u) => u.nim?.toLowerCase() === nimClean.toLowerCase())) {
-      return { ok: false, error: 'Nomor identitas / NIM sudah terdaftar di sistem.' };
-    }
-    const newUser: User = {
-      id: `usr-${Date.now()}`,
-      nama: input.nama.trim(),
-      nim: nimClean,
-      email: emailClean,
-      noTelepon: input.noTelepon?.trim() ?? '',
-      password: input.password,
-      peran: 'mahasiswa',
-      aktif: true,
-      authProvider: 'local',
-      profilLengkap: true,
-    };
-    setUsers((prev) => [...prev, newUser]);
-    setCurrentUserId(newUser.id);
-    appendLog(
-      'Registrasi Akun User',
-      `User ${newUser.nama} (${newUser.nim}) mendaftarkan akun.`,
-      'pengguna',
-      { nama: newUser.nama, peran: 'mahasiswa' }
-    );
+
+    const d = await refreshBootstrap();
+    const newUser = d?.currentUser ?? res.data.user;
     pushToast('success', 'Registrasi Berhasil', `Akun User ${newUser.nama} aktif.`);
     resumePendingAfterAuth(newUser);
     return { ok: true };
   };
 
-  const completeGoogleLogin = (payload: GoogleUserPayload): { needsProfile: boolean } => {
-    const emailClean = payload.email.trim().toLowerCase();
-    const existing = users.find((u) => u.email.toLowerCase() === emailClean);
-
-    if (existing) {
-      if (!existing.aktif) {
-        pushToast('error', 'Akun Nonaktif', 'Akun Anda dinonaktifkan oleh Administrator.');
-        return { needsProfile: false };
-      }
-      const updatedUser: User = {
-        ...existing,
-        googleSub: payload.googleSub,
-        authProvider: existing.authProvider ?? 'google',
-      };
-      setUsers((prev) => prev.map((u) => (u.id === existing.id ? updatedUser : u)));
-      setCurrentUserId(updatedUser.id);
-      const needsProfile =
-        updatedUser.peran === 'mahasiswa' &&
-        (!updatedUser.nim?.trim() || updatedUser.profilLengkap === false);
-      if (needsProfile) {
-        setRoute('lengkapi-profil');
-        pushToast(
-          'info',
-          'Lengkapi Profil User',
-          'Mohon lengkapi identitas kampus sebelum melanjutkan.'
-        );
-        return { needsProfile: true };
-      }
-      pushToast('success', 'Login Google Berhasil', `Selamat datang, ${updatedUser.nama}.`);
-      resumePendingAfterAuth(updatedUser);
+  const completeGoogleLogin = async (
+    payload: GoogleUserPayload
+  ): Promise<{ needsProfile: boolean }> => {
+    const d = await refreshBootstrap();
+    const user = payload.existingUser ?? d?.currentUser;
+    if (!user) {
       return { needsProfile: false };
     }
-
-    // Buat akun User baru tanpa menyimpan password Google
-    const newGoogleUser: User = {
-      id: `usr-g-${Date.now()}`,
-      nama: payload.nama.trim() || emailClean.split('@')[0],
-      email: emailClean,
-      nim: '',
-      noTelepon: '',
-      password: '',
-      peran: 'mahasiswa',
-      aktif: true,
-      authProvider: 'google',
-      googleSub: payload.googleSub,
-      profilLengkap: false,
-    };
-    setUsers((prev) => [...prev, newGoogleUser]);
-    setCurrentUserId(newGoogleUser.id);
-    appendLog(
-      'Registrasi Akun via Google',
-      `User ${newGoogleUser.nama} (${newGoogleUser.email}) masuk menggunakan Google OAuth.`,
-      'pengguna',
-      { nama: newGoogleUser.nama, peran: 'mahasiswa' }
-    );
-    setRoute('lengkapi-profil');
-    pushToast(
-      'info',
-      'Akun Google Terhubung',
-      'Silakan lengkapi nomor identitas kampus Anda.'
-    );
-    return { needsProfile: true };
+    const needsProfile =
+      payload.needsProfile ??
+      (user.peran === 'mahasiswa' && (!user.nim?.trim() || user.profilLengkap === false));
+    if (needsProfile) {
+      setRoute('lengkapi-profil');
+      pushToast(
+        'info',
+        'Lengkapi Profil User',
+        'Mohon lengkapi identitas kampus / NIM sebelum melanjutkan.'
+      );
+      return { needsProfile: true };
+    }
+    pushToast('success', 'Login Google Berhasil', `Selamat datang, ${user.nama}.`);
+    resumePendingAfterAuth(user);
+    return { needsProfile: false };
   };
 
-  const completeUserProfile = (input: {
+  const triggerDemoGoogleLogin = async () => {
+    const res = await apiRequest<{ ok: boolean; user: User; needsProfile: boolean }>(
+      '/api/auth/demo-google',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          email: `user.google.${Date.now().toString().slice(-4)}@gmail.com`,
+          nama: 'Pengguna Google Demo',
+          googleSub: `demo-sub-${Date.now()}`,
+        }),
+      }
+    );
+    if (!res.ok || !res.data?.user) {
+      pushToast('error', 'Gagal Login Google Demo', res.error);
+      return;
+    }
+    await completeGoogleLogin({
+      email: res.data.user.email,
+      nama: res.data.user.nama,
+      googleSub: res.data.user.googleSub ?? '',
+      existingUser: res.data.user,
+      needsProfile: res.data.needsProfile,
+    });
+  };
+
+  const completeUserProfile = async (input: {
     nama: string;
     nim: string;
     noTelepon?: string;
-  }): { ok: boolean; error?: string } => {
-    if (!currentUser) return { ok: false, error: 'Sesi pengguna tidak ditemukan.' };
-    const namaClean = input.nama.trim();
-    const nimClean = input.nim.trim();
-    const telpClean = input.noTelepon?.trim() ?? currentUser.noTelepon ?? '';
-
-    if (!namaClean || !nimClean) {
-      return { ok: false, error: 'Nama lengkap dan identitas kampus/NIM wajib diisi.' };
+  }): Promise<{ ok: boolean; error?: string }> => {
+    const res = await apiRequest<{ ok: boolean; user: User }>('/api/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+    if (!res.ok || !res.data?.user) {
+      return { ok: false, error: res.error ?? 'Gagal menyimpan profil.' };
     }
-    if (
-      users.some(
-        (u) => u.id !== currentUser.id && u.nim?.toLowerCase() === nimClean.toLowerCase()
-      )
-    ) {
-      return { ok: false, error: 'Nomor identitas kampus / NIM sudah digunakan akun lain.' };
-    }
-
-    const updatedUser: User = {
-      ...currentUser,
-      nama: namaClean,
-      nim: nimClean,
-      noTelepon: telpClean,
-      profilLengkap: true,
-    };
-    setUsers((prev) => prev.map((u) => (u.id === currentUser.id ? updatedUser : u)));
-    pushToast('success', 'Profil User Lengkap', 'Data profil Anda telah disimpan.');
+    const d = await refreshBootstrap();
+    const updatedUser = d?.currentUser ?? res.data.user;
+    pushToast('success', 'Profil User Lengkap', 'Data profil Anda disimpan ke MySQL.');
     resumePendingAfterAuth(updatedUser);
     return { ok: true };
   };
 
-  const updateUserProfile = (input: {
+  const updateUserProfile = async (input: {
     nama: string;
     nim: string;
     noTelepon?: string;
-  }): { ok: boolean; error?: string } => {
-    if (!currentUser) return { ok: false, error: 'Sesi pengguna tidak ditemukan.' };
-    const namaClean = input.nama.trim();
-    const nimClean = input.nim.trim();
-    const telpClean = input.noTelepon?.trim() ?? '';
-    if (!namaClean || !nimClean) {
-      return { ok: false, error: 'Nama lengkap dan identitas kampus wajib diisi.' };
+  }): Promise<{ ok: boolean; error?: string }> => {
+    const res = await apiRequest<{ ok: boolean; user: User }>('/api/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+    if (!res.ok) {
+      return { ok: false, error: res.error ?? 'Gagal memperbarui profil.' };
     }
-    if (
-      users.some(
-        (u) => u.id !== currentUser.id && u.nim?.toLowerCase() === nimClean.toLowerCase()
-      )
-    ) {
-      return { ok: false, error: 'Nomor identitas kampus sudah digunakan akun lain.' };
-    }
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === currentUser.id
-          ? { ...u, nama: namaClean, nim: nimClean, noTelepon: telpClean, profilLengkap: true }
-          : u
-      )
-    );
+    await refreshBootstrap();
     pushToast('success', 'Profil Diperbarui');
     return { ok: true };
   };
 
-  const logout = () => {
-    fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-    setCurrentUserId('');
+  const logout = async () => {
+    await apiRequest('/api/auth/logout', { method: 'POST' });
     setPendingAction(null);
     setActiveClaimBarangId(null);
     setActiveChatId(null);
+    await refreshBootstrap();
     setRoute('beranda');
     pushToast('info', 'Anda Telah Keluar', 'Anda sekarang berada di tampilan publik.');
   };
@@ -693,7 +549,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const startClaimFlow = (barangId: string) => {
     const item = items.find((i) => i.id === barangId);
     if (!item || item.status !== 'Tersimpan') {
-      pushToast('error', 'Barang Tidak Tersedia', 'Barang ini sudah diambil atau tidak tersedia untuk diklaim.');
+      pushToast(
+        'error',
+        'Barang Tidak Tersedia',
+        'Barang ini sudah diambil atau tidak tersedia untuk diklaim.'
+      );
       return;
     }
     if (!currentUser) {
@@ -727,488 +587,221 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveClaimBarangId(barangId);
   };
 
-  const openOrCreateGeneralConversation = (
+  const openOrCreateGeneralConversation = async (
     opts?: GeneralConversationOptions
-  ): Percakapan => {
-    const topikClean = opts?.topik?.trim() || 'Pertanyaan Umum';
-    const lokasi = opts?.titikPengambilanId;
-
-    if (opts?.targetUserId) {
-      const targetUser = users.find((u) => u.id === opts.targetUserId);
-      const existingUserConv =
-        !opts.forceNew &&
-        conversations.find(
-          (c) =>
-            c.tipePengirim === 'user' &&
-            c.userId === opts.targetUserId &&
-            (!lokasi || c.titikPengambilanId === lokasi || !c.titikPengambilanId)
-        );
-      if (existingUserConv) return existingUserConv;
-
-      const created: Percakapan = {
-        id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        tipePengirim: 'user',
-        userId: opts.targetUserId,
-        userNama: targetUser?.nama ?? 'User Terdaftar',
-        topik: topikClean,
-        titikPengambilanId: lokasi ?? currentUser?.titikPengambilanId,
-        pesan: [],
-        belumDibacaUser: 0,
-        belumDibacaPetugas: 0,
-        diperbaruiPada: new Date().toISOString(),
-      };
-      conversationsRef.current = [created, ...conversationsRef.current];
-      setConversations(conversationsRef.current);
-      return created;
-    }
-
-    if (currentUser && currentUser.peran === 'mahasiswa') {
-      const existing =
-        !opts?.forceNew &&
-        conversationsRef.current.find(
-          (c) => c.tipePengirim === 'user' && c.userId === currentUser.id
-        );
-      if (existing) return existing;
-
-      const created: Percakapan = {
-        id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        tipePengirim: 'user',
-        userId: currentUser.id,
-        userNama: currentUser.nama,
-        topik: topikClean,
-        titikPengambilanId: lokasi,
-        pesan: [],
-        belumDibacaUser: 0,
-        belumDibacaPetugas: 0,
-        diperbaruiPada: new Date().toISOString(),
-      };
-      conversationsRef.current = [created, ...conversationsRef.current];
-      setConversations(conversationsRef.current);
-      return created;
-    }
-
-    // Pengunjung publik (belum login) — tidak wajib login atau NIM
-    const displayName = opts?.namaPengirim?.trim() || guestName.trim() || 'Pengunjung';
-    if (opts?.namaPengirim?.trim()) {
+  ): Promise<Percakapan | null> => {
+    if (!currentUser && opts?.namaPengirim?.trim()) {
       setGuestName(opts.namaPengirim.trim());
     }
-    const existingGuest =
-      !opts?.forceNew &&
-      conversationsRef.current.find(
-        (c) => c.tipePengirim === 'tamu' && c.guestSessionId === guestSessionId
-      );
-    if (existingGuest) return existingGuest;
-
-    const createdGuest: Percakapan = {
-      id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-      tipePengirim: 'tamu',
-      guestSessionId,
-      userNama: displayName,
-      topik: topikClean,
-      titikPengambilanId: lokasi,
-      pesan: [],
-      belumDibacaUser: 0,
-      belumDibacaPetugas: 0,
-      diperbaruiPada: new Date().toISOString(),
-    };
-    conversationsRef.current = [createdGuest, ...conversationsRef.current];
-    setConversations(conversationsRef.current);
-    return createdGuest;
+    const res = await apiRequest<{ ok: boolean; conversation: Percakapan }>('/api/chats', {
+      method: 'POST',
+      body: JSON.stringify({
+        topik: opts?.topik,
+        titikPengambilanId: opts?.titikPengambilanId,
+        namaPengirim: opts?.namaPengirim?.trim() || guestName.trim() || undefined,
+        targetUserId: opts?.targetUserId,
+        forceNew: opts?.forceNew,
+      }),
+    });
+    if (!res.ok || !res.data?.conversation) {
+      if (res.error) pushToast('error', 'Chat Umum', res.error);
+      return null;
+    }
+    const conv = res.data.conversation;
+    setConversations((prev) => {
+      const exists = prev.some((c) => c.id === conv.id);
+      return exists ? prev.map((c) => (c.id === conv.id ? conv : c)) : [conv, ...prev];
+    });
+    return conv;
   };
 
-  const submitClaim = (
+  const submitClaim = async (
     input: SubmitClaimInput
-  ): { ok: boolean; error?: string; klaim?: Klaim } => {
-    if (!currentUser || currentUser.peran !== 'mahasiswa') {
-      return { ok: false, error: 'Anda harus masuk sebagai User untuk mengajukan klaim.' };
+  ): Promise<{ ok: boolean; error?: string; klaim?: Klaim }> => {
+    const res = await apiRequest<{ ok: boolean; klaim: Klaim }>('/api/claims', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    if (!res.ok || !res.data?.klaim) {
+      return { ok: false, error: res.error ?? 'Gagal mengirim pengajuan klaim.' };
     }
-    const item = items.find((i) => i.id === input.barangId);
-    if (!item || item.status !== 'Tersimpan') {
-      return { ok: false, error: 'Barang sudah tidak tersedia untuk diklaim.' };
-    }
-    const nimValue = (input.identitasKampus ?? currentUser.nim ?? '').trim();
-    if (!nimValue) {
-      return {
-        ok: false,
-        error: 'NIM / Identitas Kampus wajib diisi di profil Anda sebelum mengajukan klaim.',
-      };
-    }
-    if (!input.ciriKhusus.trim() || input.ciriKhusus.trim().length < 10) {
-      return {
-        ok: false,
-        error: 'Tuliskan ciri khusus kepemilikan barang minimal 10 karakter.',
-      };
-    }
-    const alreadyActive = claims.some(
-      (c) =>
-        c.barangId === item.id &&
-        c.userId === currentUser.id &&
-        c.status !== 'Ditolak' &&
-        c.status !== 'Selesai'
-    );
-    if (alreadyActive) {
-      return {
-        ok: false,
-        error: 'Anda sudah memiliki pengajuan klaim aktif untuk barang ini.',
-      };
-    }
-
-    const now = new Date().toISOString();
-    const kodeKlaim = `KLM-2026-${claims.length + 203}`;
-    const newClaim: Klaim = {
-      id: `klm-${Date.now()}`,
-      kodeKlaim,
-      barangId: item.id,
-      userId: currentUser.id,
-      namaPengklaim: currentUser.nama,
-      identitasKampus: nimValue,
-      kontakPengklaim: (input.kontakPengklaim ?? currentUser.noTelepon ?? '').trim() || undefined,
-      ciriKhusus: input.ciriKhusus.trim(),
-      informasiTambahan: input.informasiTambahan?.trim() || undefined,
-      status: 'Menunggu Pemeriksaan',
-      dibacaPetugas: false,
-      dibuatPada: now,
-      diperbaruiPada: now,
-      riwayatStatus: [
-        {
-          status: 'Menunggu Pemeriksaan',
-          waktu: now,
-          olehNama: currentUser.nama,
-          catatan: 'Klaim diajukan oleh User.',
-        },
-      ],
-    };
-
-    setClaims((prev) => [newClaim, ...prev]);
     setActiveClaimBarangId(null);
+    await refreshBootstrap();
 
-    const locName = getLocationById(item.titikPengambilanId).nama;
-    appendLog(
-      'Pengajuan Klaim Baru',
-      `User ${currentUser.nama} mengajukan ${kodeKlaim} untuk ${item.kodeBarang} (${item.namaBarang}) di pos ${locName}.`,
-      'klaim'
-    );
+    const item = items.find((i) => i.id === input.barangId);
+    const locName = item ? getLocationById(item.titikPengambilanId).nama : 'Pos Resmi';
     pushToast(
       'success',
       'Klaim Berhasil Dikirim',
-      `Petugas pos ${locName} menerima notifikasi klaim ${kodeKlaim}.`
+      `Petugas pos ${locName} menerima notifikasi klaim ${res.data.klaim.kodeKlaim}.`
     );
-    return { ok: true, klaim: newClaim };
+    return { ok: true, klaim: res.data.klaim };
   };
 
-  const markClaimReadByOfficer = (klaimId: string) => {
+  const markClaimReadByOfficer = async (klaimId: string) => {
     setClaims((prev) =>
       prev.map((c) => (c.id === klaimId ? { ...c, dibacaPetugas: true } : c))
     );
+    await apiRequest(`/api/claims/${encodeURIComponent(klaimId)}/read`, {
+      method: 'PATCH',
+    });
   };
 
-  const updateClaimStatus = (
+  const updateClaimStatus = async (
     klaimId: string,
     status: StatusKlaim,
     catatanPetugas?: string
-  ): { ok: boolean; error?: string } => {
-    if (!currentUser || (currentUser.peran !== 'petugas' && currentUser.peran !== 'admin')) {
-      return { ok: false, error: 'Hanya Petugas Pos atau Administrator yang berwenang.' };
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await apiRequest(
+      `/api/claims/${encodeURIComponent(klaimId)}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status, catatanPetugas }),
+      }
+    );
+    if (!res.ok) {
+      return { ok: false, error: res.error ?? 'Gagal memperbarui status klaim.' };
     }
     const target = claims.find((c) => c.id === klaimId);
-    if (!target) return { ok: false, error: 'Data klaim tidak ditemukan.' };
-    const item = items.find((i) => i.id === target.barangId);
-    if (
-      currentUser.peran === 'petugas' &&
-      currentUser.titikPengambilanId &&
-      item &&
-      item.titikPengambilanId !== currentUser.titikPengambilanId
-    ) {
-      return { ok: false, error: 'Anda hanya dapat memproses klaim pada pos penugasan Anda.' };
-    }
-    if (status === 'Ditolak' && !catatanPetugas?.trim()) {
-      return { ok: false, error: 'Penolakan klaim wajib disertai catatan alasan untuk User.' };
-    }
-
-    const now = new Date().toISOString();
-    const note = catatanPetugas?.trim() || `Status diperbarui menjadi ${status}.`;
-
-    setClaims((prev) =>
-      prev.map((c) =>
-        c.id === klaimId
-          ? {
-              ...c,
-              status,
-              catatanPetugas: catatanPetugas?.trim() || c.catatanPetugas,
-              dibacaPetugas: true,
-              diperbaruiPada: now,
-              riwayatStatus: [
-                ...c.riwayatStatus,
-                {
-                  status,
-                  waktu: now,
-                  olehNama: currentUser.nama,
-                  catatan: note,
-                },
-              ],
-            }
-          : c
-      )
+    await refreshBootstrap();
+    pushToast(
+      'success',
+      'Status Klaim Diperbarui',
+      `${target?.kodeKlaim ?? 'Klaim'} → ${status}`
     );
-
-    appendLog(
-      'Pembaruan Status Klaim',
-      `Klaim ${target.kodeKlaim} (${item?.namaBarang ?? ''}) diperbarui menjadi "${status}".`,
-      'klaim'
-    );
-    pushToast('success', 'Status Klaim Diperbarui', `${target.kodeKlaim} → ${status}`);
     return { ok: true };
   };
 
-  const sendChatMessage = (
+  const sendChatMessage = async (
     percakapanId: string,
     isi: string
-  ): { ok: boolean; error?: string } => {
-    const clean = isi.trim();
-    if (!clean) return { ok: false, error: 'Pesan tidak boleh kosong.' };
-    const target = conversationsRef.current.find((c) => c.id === percakapanId);
-    if (!target) return { ok: false, error: 'Percakapan tidak ditemukan.' };
-
-    // Validasi hak akses percakapan (Pengunjung publik, User login, Petugas, Admin)
-    if (!currentUser) {
-      if (target.tipePengirim !== 'tamu' || target.guestSessionId !== guestSessionId) {
-        return { ok: false, error: 'Anda hanya dapat mengirim pesan pada sesi chat Anda sendiri.' };
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await apiRequest<{ ok: boolean; conversation: Percakapan }>(
+      `/api/chats/${encodeURIComponent(percakapanId)}/messages`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          isi,
+          senderName: !currentUser ? guestName.trim() || undefined : undefined,
+        }),
       }
-    } else if (currentUser.peran === 'mahasiswa') {
-      if (target.tipePengirim !== 'user' || target.userId !== currentUser.id) {
-        return { ok: false, error: 'Anda tidak memiliki akses ke percakapan pengguna lain.' };
-      }
-    } else if (currentUser.peran === 'petugas') {
-      if (
-        target.titikPengambilanId &&
-        currentUser.titikPengambilanId &&
-        target.titikPengambilanId !== currentUser.titikPengambilanId
-      ) {
-        return { ok: false, error: 'Percakapan ini ditujukan ke pos lain.' };
-      }
-    }
-
-    const now = new Date().toISOString();
-    const isVisitorSide = !currentUser || currentUser.peran === 'mahasiswa';
-    const msg: PesanChat = currentUser
-      ? {
-          id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-          pengirimId: currentUser.id,
-          pengirimNama: currentUser.nama,
-          pengirimPeran: currentUser.peran,
-          isi: clean,
-          waktu: now,
-        }
-      : {
-          id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-          pengirimId: guestSessionId,
-          pengirimNama: guestName.trim() || target.userNama || 'Pengunjung',
-          pengirimPeran: 'tamu',
-          isi: clean,
-          waktu: now,
-        };
-
-    setConversations((prev) =>
-      prev.map((c) =>
-        c.id === percakapanId
-          ? {
-              ...c,
-              pesan: [...c.pesan, msg],
-              diperbaruiPada: now,
-              belumDibacaPetugas: isVisitorSide ? c.belumDibacaPetugas + 1 : 0,
-              belumDibacaUser: isVisitorSide ? 0 : c.belumDibacaUser + 1,
-            }
-          : c
-      )
     );
+    if (!res.ok || !res.data?.conversation) {
+      return { ok: false, error: res.error ?? 'Gagal mengirim pesan chat.' };
+    }
+    const updated = res.data.conversation;
+    setConversations((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
     return { ok: true };
   };
 
-  const markConversationRead = (percakapanId: string) => {
+  const markConversationRead = async (percakapanId: string) => {
     setConversations((prev) =>
       prev.map((c) => {
         if (c.id !== percakapanId) return c;
-        if (!currentUser) {
-          if (c.tipePengirim === 'tamu' && c.guestSessionId === guestSessionId && c.belumDibacaUser > 0) {
-            return { ...c, belumDibacaUser: 0 };
-          }
-          return c;
+        if (!currentUser || currentUser.peran === 'mahasiswa') {
+          return { ...c, belumDibacaUser: 0 };
         }
-        if (currentUser.peran === 'mahasiswa') {
-          if (c.tipePengirim === 'user' && c.userId === currentUser.id && c.belumDibacaUser > 0) {
-            return { ...c, belumDibacaUser: 0 };
-          }
-          return c;
-        }
-        if (c.belumDibacaPetugas > 0) {
-          return { ...c, belumDibacaPetugas: 0 };
-        }
-        return c;
+        return { ...c, belumDibacaPetugas: 0 };
       })
     );
+    await apiRequest(`/api/chats/${encodeURIComponent(percakapanId)}/read`, {
+      method: 'PATCH',
+    });
   };
 
-  const addFoundItem = (input: NewItemInput): Barang => {
-    const nextNum = items.length + 106;
-    const kodeBarang = `AC-2026-${nextNum}`;
-    const newItem: Barang = {
-      id: `brg-${Date.now()}`,
-      kodeBarang,
-      namaBarang: input.namaBarang.trim(),
-      kategoriId: input.kategoriId,
-      deskripsi: input.deskripsi.trim(),
-      foto: input.foto,
-      tanggalDitemukan: input.tanggalDitemukan,
-      lokasiDitemukan: input.lokasiDitemukan.trim(),
-      titikPengambilanId: input.titikPengambilanId,
-      status: 'Tersimpan',
-      dicatatOlehId: currentUser?.id ?? 'usr-ptg-1',
-      dicatatOlehNama: currentUser?.nama ?? 'Petugas Pos',
-      dibuatPada: new Date().toISOString(),
-    };
-    setItems((prev) => [newItem, ...prev]);
-    const locName =
-      locations.find((l) => l.id === input.titikPengambilanId)?.nama ??
-      input.titikPengambilanId;
-    appendLog(
-      'Pendataan Barang Temuan',
-      `Mencatat ${kodeBarang} (${newItem.namaBarang}) di pos ${locName}.`,
-      'pendataan'
-    );
+  const addFoundItem = async (input: NewItemInput): Promise<Barang | null> => {
+    const res = await apiRequest<{ ok: boolean; item: Barang }>('/api/items', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    if (!res.ok || !res.data?.item) {
+      pushToast('error', 'Gagal Menyimpan Barang', res.error);
+      return null;
+    }
+    await refreshBootstrap();
     pushToast(
       'success',
       'Barang Temuan Disimpan',
-      `${newItem.namaBarang} kini tampil di katalog publik.`
+      `${res.data.item.namaBarang} kini tampil di katalog publik.`
     );
-    return newItem;
+    return res.data.item;
   };
 
-  const updateItem = (id: string, patch: Partial<Omit<Barang, 'id' | 'kodeBarang'>>) => {
-    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
-    const target = items.find((i) => i.id === id);
-    if (target) {
-      appendLog(
-        'Pembaruan Data Barang',
-        `Memperbarui informasi ${target.kodeBarang} (${patch.namaBarang ?? target.namaBarang}).`,
-        'moderasi'
-      );
+  const updateItem = async (
+    id: string,
+    patch: Partial<Omit<Barang, 'id' | 'kodeBarang'>>
+  ) => {
+    const res = await apiRequest(`/api/items/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      pushToast('error', 'Gagal Memperbarui Barang', res.error);
+      return;
     }
+    await refreshBootstrap();
     pushToast('success', 'Data Barang Diperbarui');
   };
 
-  const updateItemStatus = (id: string, status: StatusBarang) => {
-    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, status } : item)));
-    const target = items.find((i) => i.id === id);
-    if (target) {
-      appendLog(
-        'Perubahan Status Barang',
-        `Status ${target.kodeBarang} diubah menjadi ${status}.`,
-        'moderasi'
-      );
+  const updateItemStatus = async (id: string, status: StatusBarang) => {
+    const res = await apiRequest(`/api/items/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    if (!res.ok) {
+      pushToast('error', 'Gagal Mengubah Status', res.error);
+      return;
     }
+    await refreshBootstrap();
     pushToast('success', `Status diubah menjadi ${status}`);
   };
 
-  const deleteItem = (id: string) => {
-    const target = items.find((i) => i.id === id);
-    setItems((prev) => prev.filter((item) => item.id !== id));
-    if (target) {
-      appendLog(
-        'Penghapusan Data Barang',
-        `Menghapus data ${target.kodeBarang} (${target.namaBarang}).`,
-        'moderasi'
-      );
+  const deleteItem = async (id: string) => {
+    const res = await apiRequest(`/api/items/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) {
+      pushToast('error', 'Gagal Menghapus Barang', res.error);
+      return;
     }
+    await refreshBootstrap();
     pushToast('info', 'Data Barang Dihapus');
   };
 
-  const serahkanBarang = (input: HandoverInput): Barang | null => {
-    const target = items.find((i) => i.id === input.barangId);
-    if (!target) return null;
-
-    const now = new Date().toISOString();
-    const penyerahan: DataPenyerahan = {
-      namaPenerima: input.namaPenerima.trim(),
-      nimAtauIdentitas: input.nimAtauIdentitas.trim(),
-      catatanVerifikasi: input.catatanVerifikasi.trim(),
-      ktmTerverifikasi: input.ktmTerverifikasi,
-      fotoDokumentasi: input.fotoDokumentasi,
-      tanggalSerahTerima: now,
-      diserahkanOlehId: currentUser?.id ?? 'usr-ptg-1',
-      diserahkanOlehNama: currentUser?.nama ?? 'Petugas Pos',
-      izinPublikasiFoto: input.izinPublikasiFoto,
-    };
-
-    const updated: Barang = {
-      ...target,
-      status: 'Sudah Diambil',
-      penyerahan,
-    };
-
-    setItems((prev) => prev.map((item) => (item.id === input.barangId ? updated : item)));
-
-    // Otomatis selesaikan klaim terkait agar Dashboard User ikut terbarui
-    setClaims((prev) =>
-      prev.map((c) => {
-        const isMatched = input.klaimId
-          ? c.id === input.klaimId
-          : c.barangId === input.barangId && c.status !== 'Ditolak' && c.status !== 'Selesai';
-        if (!isMatched) return c;
-        return {
-          ...c,
-          status: 'Selesai',
-          dibacaPetugas: true,
-          diperbaruiPada: now,
-          catatanPetugas: `Barang telah diserahkan kepada ${penyerahan.namaPenerima} pada pos ${
-            getLocationById(target.titikPengambilanId).nama
-          }.`,
-          riwayatStatus: [
-            ...c.riwayatStatus,
-            {
-              status: 'Selesai',
-              waktu: now,
-              olehNama: penyerahan.diserahkanOlehNama,
-              catatan: 'Serah terima barang dikonfirmasi dan didokumentasikan.',
-            },
-          ],
-        };
-      })
+  const serahkanBarang = async (input: HandoverInput): Promise<Barang | null> => {
+    const res = await apiRequest<{ ok: boolean; item: Barang }>(
+      `/api/items/${encodeURIComponent(input.barangId)}/handover`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
     );
-
-    appendLog(
-      'Penyerahan Barang Otomatis',
-      `${target.kodeBarang} (${target.namaBarang}) diserahkan kepada ${penyerahan.namaPenerima} dan otomatis dipindahkan ke halaman Barang Sudah Diambil.`,
-      'penyerahan'
-    );
+    if (!res.ok || !res.data?.item) {
+      pushToast('error', 'Gagal Konfirmasi Penyerahan', res.error);
+      return null;
+    }
+    await refreshBootstrap();
     pushToast(
       'success',
       'Penyerahan Dikonfirmasi!',
-      `${target.namaBarang} otomatis dipindahkan ke halaman Barang Sudah Diambil.`
+      `${res.data.item.namaBarang} otomatis dipindahkan ke halaman Barang Sudah Diambil.`
     );
-    return updated;
+    return res.data.item;
   };
 
-  const toggleArchivePrivacy = (barangId: string, izinPublikasiFoto: boolean) => {
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === barangId && item.penyerahan
-          ? {
-              ...item,
-              penyerahan: { ...item.penyerahan, izinPublikasiFoto },
-            }
-          : item
-      )
-    );
-    const target = items.find((i) => i.id === barangId);
-    if (target) {
-      appendLog(
-        'Pengaturan Privasi Foto Arsip',
-        `Izin publikasi foto arsip ${target.kodeBarang} diubah menjadi ${
-          izinPublikasiFoto ? 'Terbuka dengan Persetujuan' : 'Disamarkan (Privat)'
-        }.`,
-        'moderasi'
-      );
+  const toggleArchivePrivacy = async (
+    barangId: string,
+    izinPublikasiFoto: boolean
+  ) => {
+    const res = await apiRequest(`/api/items/${encodeURIComponent(barangId)}/privacy`, {
+      method: 'PATCH',
+      body: JSON.stringify({ izinPublikasiFoto }),
+    });
+    if (!res.ok) {
+      pushToast('error', 'Gagal Mengubah Privasi', res.error);
+      return;
     }
+    await refreshBootstrap();
     pushToast(
       'success',
       'Pengaturan Privasi Diperbarui',
@@ -1218,192 +811,147 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
-  const addCategory = (nama: string): { ok: boolean; error?: string } => {
-    const clean = nama.trim();
-    if (!clean) return { ok: false, error: 'Nama kategori tidak boleh kosong.' };
-    if (categories.some((c) => c.nama.toLowerCase() === clean.toLowerCase())) {
-      return { ok: false, error: 'Kategori dengan nama tersebut sudah ada.' };
-    }
-    const newCat: Kategori = { id: `kat-${Date.now()}`, nama: clean };
-    setCategories((prev) => [...prev, newCat]);
-    appendLog('Penambahan Kategori', `Menambahkan kategori barang "${clean}".`, 'moderasi');
-    pushToast('success', 'Kategori Ditambahkan', clean);
+  const addCategory = async (
+    nama: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await apiRequest('/api/categories', {
+      method: 'POST',
+      body: JSON.stringify({ nama }),
+    });
+    if (!res.ok) return { ok: false, error: res.error };
+    await refreshBootstrap();
+    pushToast('success', 'Kategori Ditambahkan', nama.trim());
     return { ok: true };
   };
 
-  const updateCategory = (id: string, nama: string): { ok: boolean; error?: string } => {
-    const clean = nama.trim();
-    if (!clean) return { ok: false, error: 'Nama kategori tidak boleh kosong.' };
-    if (categories.some((c) => c.id !== id && c.nama.toLowerCase() === clean.toLowerCase())) {
-      return { ok: false, error: 'Nama kategori sudah digunakan.' };
-    }
-    setCategories((prev) => prev.map((c) => (c.id === id ? { ...c, nama: clean } : c)));
-    appendLog('Pembaruan Kategori', `Mengubah nama kategori menjadi "${clean}".`, 'moderasi');
+  const updateCategory = async (
+    id: string,
+    nama: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await apiRequest(`/api/categories/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ nama }),
+    });
+    if (!res.ok) return { ok: false, error: res.error };
+    await refreshBootstrap();
     pushToast('success', 'Kategori Diperbarui');
     return { ok: true };
   };
 
-  const deleteCategory = (id: string): { ok: boolean; error?: string } => {
-    const inUse = items.some((i) => i.kategoriId === id);
-    if (inUse) {
-      return {
-        ok: false,
-        error: 'Kategori tidak dapat dihapus karena masih digunakan oleh data barang.',
-      };
-    }
-    const target = categories.find((c) => c.id === id);
-    setCategories((prev) => prev.filter((c) => c.id !== id));
-    if (target) {
-      appendLog('Penghapusan Kategori', `Menghapus kategori "${target.nama}".`, 'moderasi');
-    }
+  const deleteCategory = async (
+    id: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await apiRequest(`/api/categories/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) return { ok: false, error: res.error };
+    await refreshBootstrap();
     pushToast('info', 'Kategori Dihapus');
     return { ok: true };
   };
 
-  const addOfficer = (input: NewOfficerInput): { ok: boolean; error?: string } => {
-    const emailClean = input.email.trim().toLowerCase();
-    if (
-      !input.nama.trim() ||
-      !emailClean ||
-      !input.noTelepon.trim() ||
-      input.password.length < 6
-    ) {
-      return {
-        ok: false,
-        error: 'Lengkapi seluruh data petugas (kata sandi minimal 6 karakter).',
-      };
-    }
-    if (users.some((u) => u.email.toLowerCase() === emailClean)) {
-      return { ok: false, error: 'Email sudah terdaftar di sistem.' };
-    }
-    const newOfficer: User = {
-      id: `usr-ptg-${Date.now()}`,
-      nama: input.nama.trim(),
-      email: emailClean,
-      noTelepon: input.noTelepon.trim(),
-      password: input.password,
-      peran: 'petugas',
-      aktif: true,
-      titikPengambilanId: input.titikPengambilanId,
-      authProvider: 'local',
-      profilLengkap: true,
-    };
-    setUsers((prev) => [...prev, newOfficer]);
-    const locName =
-      locations.find((l) => l.id === input.titikPengambilanId)?.nama ??
-      input.titikPengambilanId;
-    appendLog(
-      'Penambahan Akun Petugas Pos',
-      `Menambahkan petugas ${newOfficer.nama} pada pos ${locName}.`,
-      'pengguna'
-    );
-    pushToast(
-      'success',
-      'Akun Petugas Ditambahkan',
-      `${newOfficer.nama} ditempatkan di ${locName}.`
-    );
+  const addOfficer = async (
+    input: NewOfficerInput
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await apiRequest('/api/users/officer', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    if (!res.ok) return { ok: false, error: res.error };
+    await refreshBootstrap();
+    const locName = getLocationById(input.titikPengambilanId).nama;
+    pushToast('success', 'Akun Petugas Ditambahkan', `${input.nama} ditempatkan di ${locName}.`);
     return { ok: true };
   };
 
-  const updateUserRoleAndLocation = (
+  const updateUserRoleAndLocation = async (
     userId: string,
     peran: Role,
     titikPengambilanId?: LokasiId
   ) => {
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === userId
-          ? {
-              ...u,
-              peran,
-              titikPengambilanId:
-                peran === 'petugas'
-                  ? titikPengambilanId ?? u.titikPengambilanId ?? 'upt-lab'
-                  : undefined,
-            }
-          : u
-      )
-    );
-    const target = users.find((u) => u.id === userId);
-    if (target) {
-      appendLog(
-        'Perubahan Peran Pengguna',
-        `Mengubah peran ${target.nama} menjadi ${peran}.`,
-        'pengguna'
-      );
+    const res = await apiRequest(`/api/users/${encodeURIComponent(userId)}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ peran, titikPengambilanId }),
+    });
+    if (!res.ok) {
+      pushToast('error', 'Gagal Memperbarui Peran', res.error);
+      return;
     }
+    await refreshBootstrap();
     pushToast('success', 'Peran Pengguna Diperbarui');
   };
 
-  const toggleUserActive = (userId: string) => {
+  const toggleUserActive = async (userId: string) => {
+    const res = await apiRequest<{ ok: boolean; aktif: boolean }>(
+      `/api/users/${encodeURIComponent(userId)}/toggle`,
+      { method: 'PATCH' }
+    );
+    if (!res.ok) {
+      pushToast('error', 'Gagal Mengubah Status Akun', res.error);
+      return;
+    }
     const target = users.find((u) => u.id === userId);
-    if (!target) return;
-    const nextAktif = !target.aktif;
-    setUsers((prev) =>
-      prev.map((u) => (u.id === userId ? { ...u, aktif: nextAktif } : u))
+    await refreshBootstrap();
+    pushToast(
+      'info',
+      `Akun ${res.data?.aktif ? 'Diaktifkan' : 'Dinonaktifkan'}`,
+      target?.nama
     );
-    appendLog(
-      'Status Akun Pengguna',
-      `Akun ${target.nama} diubah menjadi ${nextAktif ? 'Aktif' : 'Nonaktif'}.`,
-      'pengguna'
-    );
-    pushToast('info', `Akun ${nextAktif ? 'Diaktifkan' : 'Dinonaktifkan'}`, target.nama);
   };
 
-  const resetUserPassword = (userId: string) => {
+  const resetUserPassword = async (userId: string) => {
+    const res = await apiRequest(`/api/users/${encodeURIComponent(userId)}/reset-password`, {
+      method: 'POST',
+    });
+    if (!res.ok) {
+      pushToast('error', 'Gagal Mereset Sandi', res.error);
+      return;
+    }
     const target = users.find((u) => u.id === userId);
-    if (!target) return;
-    setUsers((prev) =>
-      prev.map((u) => (u.id === userId ? { ...u, password: 'password123' } : u))
-    );
-    appendLog(
-      'Reset Kata Sandi',
-      `Kata sandi ${target.nama} direset ke kata sandi standar demonstrasi.`,
-      'pengguna'
-    );
+    await refreshBootstrap();
     pushToast(
       'success',
       'Kata Sandi Direset',
-      `Kata sandi baru untuk ${target.nama}: password123`
+      `Kata sandi baru untuk ${target?.nama ?? 'pengguna'}: password123`
     );
   };
 
-  const updateLocationDetails = (
+  const updateLocationDetails = async (
     id: LokasiId,
     patch: Pick<TitikPengambilan, 'lokasi' | 'jamOperasional' | 'keterangan'>
   ) => {
-    setLocations((prev) =>
-      prev.map((loc) => (loc.id === id ? { ...loc, ...patch } : loc))
-    );
-    const target = locations.find((l) => l.id === id);
-    appendLog(
-      'Pembaruan Informasi Lokasi Pos',
-      `Memperbarui detail operasional pos ${target?.nama ?? id}.`,
-      'sistem'
-    );
+    const res = await apiRequest(`/api/locations/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      pushToast('error', 'Gagal Memperbarui Lokasi', res.error);
+      return;
+    }
+    await refreshBootstrap();
     pushToast('success', 'Informasi Lokasi Pos Diperbarui');
   };
 
-  const resetDemoData = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(LEGACY_STORAGE_KEY);
+  const resetDemoData = async () => {
+    const res = await apiRequest('/api/auth/demo-reset', { method: 'POST' });
+    if (!res.ok) {
+      pushToast('error', 'Gagal Reset Database Demo', res.error);
+      return;
+    }
     setPendingAction(null);
     setActiveClaimBarangId(null);
     setActiveChatId(null);
     setGlobalChatOpen(false);
-    setItems(INITIAL_ITEMS);
-    setCategories(INITIAL_CATEGORIES);
-    setUsers(INITIAL_USERS);
-    setLocations(OFFICIAL_LOCATIONS);
-    setClaims(INITIAL_CLAIMS);
-    setConversations(INITIAL_CONVERSATIONS);
-    setLogs(INITIAL_LOGS);
-    setCurrentUserId('');
     setRoute('beranda');
     setCatalogQuery('');
     setCatalogCategory('semua');
     setCatalogLocation('semua');
-    pushToast('info', 'Data Demo Direset', 'Seluruh data kembali ke kondisi awal demonstrasi.');
+    await refreshBootstrap();
+    pushToast(
+      'info',
+      'Database MySQL Direset',
+      'Seluruh data di MySQL kembali ke kondisi awal demonstrasi.'
+    );
   };
 
   const getLocationById = (id: LokasiId) =>
@@ -1457,6 +1005,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         conversations,
         logs,
         currentUser,
+        demoMode,
         guestSessionId,
         guestName,
         setGuestName,
@@ -1486,6 +1035,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         login,
         registerUser,
         completeGoogleLogin,
+        triggerDemoGoogleLogin,
         completeUserProfile,
         updateUserProfile,
         logout,

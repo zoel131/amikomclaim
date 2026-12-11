@@ -116,35 +116,35 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
     setSendError('');
   };
 
-  const handleCreateNewUserChat = (e: React.FormEvent) => {
+  const handleCreateNewUserChat = async (e: React.FormEvent) => {
     e.preventDefault();
-    const conv = openOrCreateGeneralConversation({
+    const conv = await openOrCreateGeneralConversation({
       topik: newTopic,
       titikPengambilanId: newPos || undefined,
       forceNew: true,
     });
-    setActiveChatId(conv.id);
-    setShowNewUserChat(false);
-    setMobileShowThread(true);
+    if (conv) {
+      setActiveChatId(conv.id);
+      setShowNewUserChat(false);
+      setMobileShowThread(true);
+    }
   };
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedConv) return;
     setSendError('');
     setSending(true);
 
-    window.setTimeout(() => {
-      const res = sendChatMessage(selectedConv.id, draft);
-      setSending(false);
-      if (!res.ok) {
-        setSendError(res.error ?? 'Gagal mengirim pesan.');
-        return;
-      }
-      setDraft('');
-      setJustSent(true);
-      window.setTimeout(() => setJustSent(false), 2500);
-    }, 150);
+    const res = await sendChatMessage(selectedConv.id, draft);
+    setSending(false);
+    if (!res.ok) {
+      setSendError(res.error ?? 'Gagal mengirim pesan.');
+      return;
+    }
+    setDraft('');
+    setJustSent(true);
+    window.setTimeout(() => setJustSent(false), 2500);
   };
 
   const getPosLabel = (posId?: LokasiId) =>
@@ -158,8 +158,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-violet-700" />
           <span>
             {mode === 'petugas'
-              ? 'Kelola pertanyaan umum dari Pengunjung Publik maupun User terdaftar (tidak terikat satu barang tertentu).'
-              : 'Chat umum untuk bertanya ke Petugas seputar barang hilang/temuan, lokasi 4 pos resmi, atau proses klaim. (Belum real-time lintas perangkat; gunakan tombol segarkan.)'}
+              ? 'Kelola pertanyaan umum dari Pengunjung Publik maupun User terdaftar (tersimpan di database MySQL).'
+              : 'Chat umum untuk bertanya ke Petugas seputar barang hilang/temuan, lokasi 4 pos resmi, atau proses klaim. Pesan tersimpan di MySQL; klik Segarkan untuk cek balasan.'}
           </span>
         </div>
         <div className="flex items-center gap-2">

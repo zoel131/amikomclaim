@@ -34,27 +34,25 @@ export const ClaimFormModal: React.FC = () => {
     setError('');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
 
-    window.setTimeout(() => {
-      const res = submitClaim({
-        barangId: item.id,
-        ciriKhusus,
-        informasiTambahan,
-      });
-      setSubmitting(false);
-      if (!res.ok) {
-        setError(res.error ?? 'Gagal mengirim pengajuan klaim.');
-        return;
-      }
-      setCiriKhusus('');
-      setInformasiTambahan('');
-      setUserDashboardTab('klaim');
-      setRoute('user');
-    }, 250);
+    const res = await submitClaim({
+      barangId: item.id,
+      ciriKhusus,
+      informasiTambahan,
+    });
+    setSubmitting(false);
+    if (!res.ok) {
+      setError(res.error ?? 'Gagal mengirim pengajuan klaim.');
+      return;
+    }
+    setCiriKhusus('');
+    setInformasiTambahan('');
+    setUserDashboardTab('klaim');
+    setRoute('user');
   };
 
   return (

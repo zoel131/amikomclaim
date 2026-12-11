@@ -195,10 +195,10 @@ export const AdminDashboardPage: React.FC = () => {
   const pagedUsers = paginate(filteredUsers, userPage);
   const pagedLogs = paginate(filteredLogs, logPage);
 
-  const handleAddOfficer = (e: React.FormEvent) => {
+  const handleAddOfficer = async (e: React.FormEvent) => {
     e.preventDefault();
     setOffError('');
-    const res = addOfficer({
+    const res = await addOfficer({
       nama: offNama,
       email: offEmail,
       noTelepon: offTelp,
@@ -216,9 +216,9 @@ export const AdminDashboardPage: React.FC = () => {
     setOfficerModalOpen(false);
   };
 
-  const handleAddCategory = (e: React.FormEvent) => {
+  const handleAddCategory = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = addCategory(newCategoryName);
+    const res = await addCategory(newCategoryName);
     if (!res.ok && res.error) {
       pushToast('error', 'Gagal Menambah Kategori', res.error);
       return;
@@ -989,8 +989,8 @@ export const AdminDashboardPage: React.FC = () => {
                           />
                           <button
                             type="button"
-                            onClick={() => {
-                              const res = updateCategory(cat.id, editingCategoryName);
+                            onClick={async () => {
+                              const res = await updateCategory(cat.id, editingCategoryName);
                               if (!res.ok && res.error) {
                                 pushToast('error', 'Gagal', res.error);
                               } else {
@@ -1031,8 +1031,8 @@ export const AdminDashboardPage: React.FC = () => {
                             </button>
                             <button
                               type="button"
-                              onClick={() => {
-                                const res = deleteCategory(cat.id);
+                              onClick={async () => {
+                                const res = await deleteCategory(cat.id);
                                 if (!res.ok && res.error) {
                                   pushToast('error', 'Tidak Dapat Dihapus', res.error);
                                 }

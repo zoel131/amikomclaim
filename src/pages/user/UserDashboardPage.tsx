@@ -50,10 +50,10 @@ export const UserDashboardPage: React.FC = () => {
   const completedClaimsCount = myClaims.filter((c) => c.status === 'Selesai').length;
   const unreadChatCount = getUnreadChatCount();
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setProfileError('');
-    const res = updateUserProfile({ nama, nim, noTelepon });
+    const res = await updateUserProfile({ nama, nim, noTelepon });
     if (!res.ok && res.error) {
       setProfileError(res.error);
     }

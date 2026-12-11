@@ -112,33 +112,35 @@ export const GlobalChatWidget: React.FC = () => {
     setGlobalChatOpen(!globalChatOpen);
   };
 
-  const handleStartConversation = (initialMessage?: string) => {
+  const handleStartConversation = async (initialMessage?: string) => {
     setSendError('');
-    const conv = openOrCreateGeneralConversation({
+    const conv = await openOrCreateGeneralConversation({
       topik: topicInput,
       titikPengambilanId: posInput || undefined,
       namaPengirim: !currentUser ? nameInput : undefined,
       forceNew: myConversations.length > 0 && showNewForm,
     });
+    if (!conv) {
+      setSendError('Gagal memulai percakapan.');
+      return;
+    }
     setActiveChatId(conv.id);
     setShowNewForm(false);
 
     if (initialMessage) {
       setSending(true);
-      window.setTimeout(() => {
-        const res = sendChatMessage(conv.id, initialMessage);
-        setSending(false);
-        if (!res.ok) {
-          setSendError(res.error ?? 'Gagal mengirim pesan.');
-          return;
-        }
-        setJustSent(true);
-        window.setTimeout(() => setJustSent(false), 2500);
-      }, 150);
+      const res = await sendChatMessage(conv.id, initialMessage);
+      setSending(false);
+      if (!res.ok) {
+        setSendError(res.error ?? 'Gagal mengirim pesan.');
+        return;
+      }
+      setJustSent(true);
+      window.setTimeout(() => setJustSent(false), 2500);
     }
   };
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     setSendError('');
     setHasNewReplyBanner(false);
@@ -150,28 +152,31 @@ export const GlobalChatWidget: React.FC = () => {
 
     let targetConv = selectedConv;
     if (!targetConv || showNewForm) {
-      targetConv = openOrCreateGeneralConversation({
+      const createdConv = await openOrCreateGeneralConversation({
         topik: topicInput,
         titikPengambilanId: posInput || undefined,
         namaPengirim: !currentUser ? nameInput : undefined,
         forceNew: Boolean(showNewForm),
       });
-      setActiveChatId(targetConv.id);
+      if (!createdConv) {
+        setSendError('Gagal membuat percakapan baru.');
+        return;
+      }
+      targetConv = createdConv;
+      setActiveChatId(createdConv.id);
       setShowNewForm(false);
     }
 
     setSending(true);
-    window.setTimeout(() => {
-      const res = sendChatMessage(targetConv!.id, clean);
-      setSending(false);
-      if (!res.ok) {
-        setSendError(res.error ?? 'Gagal mengirim pesan.');
-        return;
-      }
-      setDraft('');
-      setJustSent(true);
-      window.setTimeout(() => setJustSent(false), 2500);
-    }, 150);
+    const res = await sendChatMessage(targetConv.id, clean);
+    setSending(false);
+    if (!res.ok) {
+      setSendError(res.error ?? 'Gagal mengirim pesan.');
+      return;
+    }
+    setDraft('');
+    setJustSent(true);
+    window.setTimeout(() => setJustSent(false), 2500);
   };
 
   return (
@@ -224,7 +229,7 @@ export const GlobalChatWidget: React.FC = () => {
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-700" />
             <span>
               Tanya seputar layanan, lokasi 4 pos resmi, barang hilang/temuan, atau proses
-              klaim. Pesan disimpan di sesi browser ini (gunakan tombol segarkan untuk cek
+              klaim. Pesan disimpan di database MySQL (gunakan tombol segarkan untuk cek
               balasan petugas).
             </span>
           </div>

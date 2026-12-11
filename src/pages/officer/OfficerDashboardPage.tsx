@@ -201,13 +201,13 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
     }
   };
 
-  const handleCreateFoundItem = (e: React.FormEvent) => {
+  const handleCreateFoundItem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!namaBarang.trim() || !deskripsi.trim() || !lokasiDitemukan.trim() || !fotoUrl) {
       pushToast('error', 'Lengkapi Data Barang', 'Pastikan seluruh kolom wajib telah diisi.');
       return;
     }
-    addFoundItem({
+    const created = await addFoundItem({
       namaBarang,
       kategoriId,
       deskripsi,
@@ -216,10 +216,12 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
       lokasiDitemukan,
       titikPengambilanId,
     });
-    setNamaBarang('');
-    setDeskripsi('');
-    setLokasiDitemukan('');
-    setTab('kelola');
+    if (created) {
+      setNamaBarang('');
+      setDeskripsi('');
+      setLokasiDitemukan('');
+      setTab('kelola');
+    }
   };
 
   const openEditModal = (item: Barang) => {
@@ -231,10 +233,10 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
     setEditPos(item.titikPengambilanId);
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingItem) return;
-    updateItem(editingItem.id, {
+    await updateItem(editingItem.id, {
       namaBarang: editNama,
       kategoriId: editKategori,
       deskripsi: editDeskripsi,
@@ -262,9 +264,9 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
     setTab('penyerahan');
   };
 
-  const executeConfirmHandover = () => {
+  const executeConfirmHandover = async () => {
     if (!selectedHandoverItem) return;
-    const result = serahkanBarang({
+    const result = await serahkanBarang({
       barangId: selectedHandoverItem.id,
       klaimId: selectedHandoverKlaimId,
       namaPenerima,
@@ -287,25 +289,27 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
     setSelectedClaimId(klm.id);
     setClaimNoteDraft(klm.catatanPetugas ?? '');
     if (!klm.dibacaPetugas) {
-      markClaimReadByOfficer(klm.id);
+      void markClaimReadByOfficer(klm.id);
     }
   };
 
-  const handleClaimAction = (klm: Klaim, nextStatus: StatusKlaim) => {
-    const res = updateClaimStatus(klm.id, nextStatus, claimNoteDraft);
+  const handleClaimAction = async (klm: Klaim, nextStatus: StatusKlaim) => {
+    const res = await updateClaimStatus(klm.id, nextStatus, claimNoteDraft);
     if (!res.ok && res.error) {
       pushToast('error', 'Gagal Memperbarui Klaim', res.error);
     }
   };
 
-  const handleOpenClaimChat = (klm: Klaim) => {
-    const conv = openOrCreateGeneralConversation({
+  const handleOpenClaimChat = async (klm: Klaim) => {
+    const conv = await openOrCreateGeneralConversation({
       targetUserId: klm.userId,
       topik: 'Proses Klaim & Penyerahan',
       titikPengambilanId: currentUser?.titikPengambilanId,
     });
-    setActiveChatId(conv.id);
-    setTab('chat');
+    if (conv) {
+      setActiveChatId(conv.id);
+      setTab('chat');
+    }
   };
 
   const myPosName = officerPos ? getLocationById(officerPos).nama : 'Semua Pos';

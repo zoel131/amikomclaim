@@ -14,10 +14,10 @@ export const CompleteProfilePage: React.FC = () => {
     ? items.find((i) => i.id === pendingAction.barangId)
     : null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const res = completeUserProfile({ nama, nim });
+    const res = await completeUserProfile({ nama, nim });
     if (!res.ok && res.error) {
       setError(res.error);
     }
