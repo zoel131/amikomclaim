@@ -714,6 +714,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       return;
     }
+    if (!currentUser.nim?.trim()) {
+      setPendingAction({ type: 'claim', barangId });
+      setRoute('lengkapi-profil');
+      pushToast(
+        'info',
+        'NIM Wajib Diisi',
+        'Lengkapi NIM / Identitas Kampus di profil Anda sebelum mengajukan klaim.'
+      );
+      return;
+    }
     setActiveClaimBarangId(barangId);
   };
 
@@ -816,6 +826,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!item || item.status !== 'Tersimpan') {
       return { ok: false, error: 'Barang sudah tidak tersedia untuk diklaim.' };
     }
+    const nimValue = (input.identitasKampus ?? currentUser.nim ?? '').trim();
+    if (!nimValue) {
+      return {
+        ok: false,
+        error: 'NIM / Identitas Kampus wajib diisi di profil Anda sebelum mengajukan klaim.',
+      };
+    }
     if (!input.ciriKhusus.trim() || input.ciriKhusus.trim().length < 10) {
       return {
         ok: false,
@@ -844,7 +861,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       barangId: item.id,
       userId: currentUser.id,
       namaPengklaim: currentUser.nama,
-      identitasKampus: (input.identitasKampus ?? currentUser.nim ?? '').trim() || undefined,
+      identitasKampus: nimValue,
       kontakPengklaim: (input.kontakPengklaim ?? currentUser.noTelepon ?? '').trim() || undefined,
       ciriKhusus: input.ciriKhusus.trim(),
       informasiTambahan: input.informasiTambahan?.trim() || undefined,
