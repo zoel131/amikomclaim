@@ -175,7 +175,7 @@ export const GlobalChatWidget: React.FC = () => {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-3 bottom-3 z-[55] flex flex-col items-end gap-3 sm:inset-x-auto sm:right-6 sm:bottom-6">
+    <div className="pointer-events-none fixed inset-x-3 bottom-4 z-[55] flex flex-col items-end gap-3 sm:inset-x-auto sm:right-6 sm:bottom-5">
       {/* Drawer Chat Umum (untuk Pengunjung Publik & User Login) */}
       {globalChatOpen && !isStaff && (
         <section
@@ -449,7 +449,7 @@ export const GlobalChatWidget: React.FC = () => {
       <button
         type="button"
         onClick={handleLauncherClick}
-        className="pointer-events-auto relative inline-flex items-center gap-2.5 rounded-full bg-violet-700 px-4 py-3 text-sm font-bold text-white shadow-xl ring-2 ring-white transition hover:bg-violet-800"
+        className="pointer-events-auto relative inline-flex items-center gap-2 rounded-full bg-violet-700 px-4 py-2.5 text-sm font-bold text-white shadow-xl ring-2 ring-white transition hover:bg-violet-800"
         aria-label={
           currentUser?.peran === 'petugas'
             ? 'Buka Pesan Pengunjung dan User'

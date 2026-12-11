@@ -59,7 +59,7 @@ const AppShell: React.FC = () => {
       <div className="flex-1">{renderPage()}</div>
 
       <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 pt-6 pb-20 text-xs text-slate-500 sm:flex-row sm:items-center sm:px-6 sm:py-6 sm:pr-44 lg:px-8 lg:pr-48">
           <div>
             <p className="font-bold text-slate-800">
               AmikomClaim — Pusat Informasi Barang Hilang &amp; Temuan
