@@ -3,6 +3,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { Navbar } from './components/common/Navbar';
 import { ToastContainer } from './components/common/ToastContainer';
 import { ClaimFormModal } from './components/user/ClaimFormModal';
+import { GlobalChatWidget } from './components/chat/GlobalChatWidget';
 import { HomePage } from './pages/student/HomePage';
 import { CatalogPage } from './pages/student/CatalogPage';
 import { ClaimedArchivePage } from './pages/student/ClaimedArchivePage';
@@ -95,6 +96,7 @@ const AppShell: React.FC = () => {
       </footer>
 
       <ClaimFormModal />
+      <GlobalChatWidget />
       <ToastContainer />
     </div>
   );

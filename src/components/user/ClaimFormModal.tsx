@@ -129,18 +129,14 @@ export const ClaimFormModal: React.FC = () => {
                 Ubah di Profil
               </button>
             </div>
-            <div className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
+            <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
               <div className="rounded-xl bg-white px-3 py-2">
                 <p className="text-[11px] text-slate-500">Nama User</p>
                 <p className="font-bold text-slate-900">{currentUser.nama}</p>
               </div>
               <div className="rounded-xl bg-white px-3 py-2">
-                <p className="text-[11px] text-slate-500">Identitas Kampus / NIM</p>
-                <p className="font-bold text-slate-900">{currentUser.nim || '-'}</p>
-              </div>
-              <div className="rounded-xl bg-white px-3 py-2">
-                <p className="text-[11px] text-slate-500">Kontak Terdaftar</p>
-                <p className="font-bold text-slate-900">{currentUser.noTelepon || '-'}</p>
+                <p className="text-[11px] text-slate-500">Email Akun</p>
+                <p className="truncate font-bold text-slate-900">{currentUser.email}</p>
               </div>
             </div>
           </div>

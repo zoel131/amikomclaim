@@ -69,8 +69,8 @@ export const CatalogPage: React.FC = () => {
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             Cari barang berdasarkan nama, kategori, empat lokasi resmi, atau tanggal
-            ditemukan. Login hanya diperlukan saat menekan tombol Klaim Barang atau Chat
-            Petugas Pos.
+            ditemukan. Login hanya diperlukan saat menekan tombol Klaim Barang. Untuk
+            pertanyaan umum, gunakan tombol Chat Umum kapan saja tanpa perlu login.
           </p>
         </div>
         <div className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-semibold text-violet-900">

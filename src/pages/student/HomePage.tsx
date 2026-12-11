@@ -64,8 +64,8 @@ export const HomePage: React.FC = () => {
               <p className="mt-4 max-w-2xl text-sm leading-relaxed text-violet-100 sm:text-base">
                 <strong>AmikomClaim</strong> membuka katalog barang temuan untuk seluruh
                 pengunjung tanpa perlu login terlebih dahulu. Bila menemukan barang milik
-                Anda, ajukan klaim barang, koordinasi lewat chat, dan ambil di salah satu
-                dari empat pos resmi kampus.
+                Anda, ajukan klaim barang dan ambil di salah satu dari empat pos resmi
+                kampus, atau tanyakan informasi layanan melalui Chat Umum.
               </p>
 
               {/* Kolom Pencarian Barang Hilang */}
@@ -139,8 +139,9 @@ export const HomePage: React.FC = () => {
                     <div>
                       <p className="text-sm font-bold">Klik Klaim Barang &amp; Masuk Akun</p>
                       <p className="text-xs text-violet-100">
-                        Login dengan email atau Google saat akan mengklaim, isi ciri khusus,
-                        dan hubungi Petugas Pos melalui chat jika perlu.
+                        Login dengan email atau Google saat akan mengklaim dan isi ciri
+                        khusus kepemilikan. Untuk tanya jawab umum, gunakan Chat Umum tanpa
+                        perlu login.
                       </p>
                     </div>
                   </div>

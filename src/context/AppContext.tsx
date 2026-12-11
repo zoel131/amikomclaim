@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   AktivitasLog,
   Barang,
@@ -27,8 +27,52 @@ import {
   OFFICIAL_LOCATIONS,
 } from '../data/seedData';
 
-const STORAGE_KEY = 'amikomclaim_state_v2';
+const STORAGE_KEY = 'amikomclaim_state_v3';
+const LEGACY_STORAGE_KEY = 'amikomclaim_state_v2';
 const PENDING_ACTION_KEY = 'amikomclaim_pending_action';
+const GUEST_SESSION_KEY = 'amikomclaim_guest_session_id';
+const GUEST_NAME_KEY = 'amikomclaim_guest_name';
+
+function normalizeConversations(rawList: unknown[]): Percakapan[] {
+  return rawList.map((raw) => {
+    const c = raw as Partial<Percakapan> & { barangId?: string };
+    return {
+      id: String(c.id ?? `chat-${Date.now()}`),
+      barangId: c.barangId,
+      klaimId: c.klaimId,
+      tipePengirim: c.tipePengirim ?? 'user',
+      guestSessionId: c.guestSessionId,
+      userId: c.userId,
+      userNama: String(c.userNama ?? 'Pengunjung'),
+      topik: c.topik ?? 'Pertanyaan Umum',
+      titikPengambilanId: c.titikPengambilanId,
+      pesan: Array.isArray(c.pesan) ? c.pesan : [],
+      belumDibacaUser: Number(c.belumDibacaUser ?? 0),
+      belumDibacaPetugas: Number(c.belumDibacaPetugas ?? 0),
+      diperbaruiPada: String(c.diperbaruiPada ?? new Date().toISOString()),
+    };
+  });
+}
+
+function getOrCreateGuestSessionId(): string {
+  try {
+    const existing = localStorage.getItem(GUEST_SESSION_KEY);
+    if (existing && existing.trim()) return existing;
+    const created = `guest-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    localStorage.setItem(GUEST_SESSION_KEY, created);
+    return created;
+  } catch {
+    return `guest-fallback-${Date.now()}`;
+  }
+}
+
+function loadInitialGuestName(): string {
+  try {
+    return localStorage.getItem(GUEST_NAME_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
 
 interface PersistedState {
   items: Barang[];
@@ -43,7 +87,7 @@ interface PersistedState {
 
 function loadInitialState(): PersistedState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as PersistedState;
       if (
@@ -55,7 +99,10 @@ function loadInitialState(): PersistedState {
         Array.isArray(parsed.claims) &&
         Array.isArray(parsed.conversations)
       ) {
-        return parsed;
+        return {
+          ...parsed,
+          conversations: normalizeConversations(parsed.conversations),
+        };
       }
     }
   } catch {
@@ -132,6 +179,22 @@ export interface GoogleUserPayload {
   googleSub: string;
 }
 
+export type OfficerTab =
+  | 'ringkasan'
+  | 'klaim'
+  | 'chat'
+  | 'catat'
+  | 'kelola'
+  | 'penyerahan';
+
+export interface GeneralConversationOptions {
+  topik?: string;
+  titikPengambilanId?: LokasiId;
+  namaPengirim?: string;
+  targetUserId?: string;
+  forceNew?: boolean;
+}
+
 interface AppContextValue {
   items: Barang[];
   categories: Kategori[];
@@ -141,6 +204,11 @@ interface AppContextValue {
   conversations: Percakapan[];
   logs: AktivitasLog[];
   currentUser: User | null;
+  guestSessionId: string;
+  guestName: string;
+  setGuestName: (name: string) => void;
+  globalChatOpen: boolean;
+  setGlobalChatOpen: (open: boolean) => void;
   route: PageRoute;
   catalogQuery: string;
   catalogCategory: string;
@@ -150,10 +218,12 @@ interface AppContextValue {
   activeClaimBarangId: string | null;
   activeChatId: string | null;
   userDashboardTab: 'klaim' | 'chat' | 'profil';
+  officerDashboardTab: OfficerTab;
   setRoute: (route: PageRoute) => void;
   setActiveClaimBarangId: (id: string | null) => void;
   setActiveChatId: (id: string | null) => void;
   setUserDashboardTab: (tab: 'klaim' | 'chat' | 'profil') => void;
+  setOfficerDashboardTab: (tab: OfficerTab) => void;
   clearPendingAction: () => void;
   navigateToCatalog: (opts?: { query?: string; category?: string; location?: string }) => void;
   setCatalogFilters: (opts: { query?: string; category?: string; location?: string }) => void;
@@ -167,7 +237,6 @@ interface AppContextValue {
   updateUserProfile: (input: { nama: string; nim: string; noTelepon?: string }) => { ok: boolean; error?: string };
   logout: () => void;
   startClaimFlow: (barangId: string) => void;
-  startChatFlow: (barangId: string, klaimId?: string) => void;
   submitClaim: (input: SubmitClaimInput) => { ok: boolean; error?: string; klaim?: Klaim };
   markClaimReadByOfficer: (klaimId: string) => void;
   updateClaimStatus: (
@@ -175,9 +244,10 @@ interface AppContextValue {
     status: StatusKlaim,
     catatanPetugas?: string
   ) => { ok: boolean; error?: string };
-  openOrCreateConversation: (barangId: string, klaimId?: string, targetUserId?: string) => Percakapan | null;
+  openOrCreateGeneralConversation: (opts?: GeneralConversationOptions) => Percakapan;
   sendChatMessage: (percakapanId: string, isi: string) => { ok: boolean; error?: string };
   markConversationRead: (percakapanId: string) => void;
+  refreshStateFromStorage: () => void;
   addFoundItem: (input: NewItemInput) => Barang;
   updateItem: (id: string, patch: Partial<Omit<Barang, 'id' | 'kodeBarang'>>) => void;
   updateItemStatus: (id: string, status: StatusBarang) => void;
@@ -209,6 +279,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [locations, setLocations] = useState<TitikPengambilan[]>(initial.locations);
   const [claims, setClaims] = useState<Klaim[]>(initial.claims);
   const [conversations, setConversations] = useState<Percakapan[]>(initial.conversations);
+  const conversationsRef = useRef<Percakapan[]>(initial.conversations);
+  conversationsRef.current = conversations;
   const [logs, setLogs] = useState<AktivitasLog[]>(initial.logs);
   const [currentUserId, setCurrentUserId] = useState<string>(initial.currentUserId);
   const [route, setRoute] = useState<PageRoute>('beranda');
@@ -220,8 +292,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeClaimBarangId, setActiveClaimBarangId] = useState<string | null>(null);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [userDashboardTab, setUserDashboardTab] = useState<'klaim' | 'chat' | 'profil'>('klaim');
+  const [officerDashboardTab, setOfficerDashboardTab] = useState<OfficerTab>('ringkasan');
+  const [guestSessionId] = useState<string>(() => getOrCreateGuestSessionId());
+  const [guestName, setGuestNameState] = useState<string>(() => loadInitialGuestName());
+  const [globalChatOpen, setGlobalChatOpen] = useState<boolean>(false);
 
   const currentUser = users.find((u) => u.id === currentUserId) ?? null;
+
+  const setGuestName = (name: string) => {
+    setGuestNameState(name);
+    try {
+      localStorage.setItem(GUEST_NAME_KEY, name);
+    } catch {
+      // Abaikan error penyimpanan
+    }
+  };
+
+  const refreshStateFromStorage = () => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as PersistedState;
+      if (Array.isArray(parsed.conversations)) {
+        setConversations(normalizeConversations(parsed.conversations));
+      }
+      if (Array.isArray(parsed.claims)) {
+        setClaims(parsed.claims);
+      }
+      if (Array.isArray(parsed.items)) {
+        setItems(parsed.items);
+      }
+    } catch {
+      // Abaikan error sinkronisasi
+    }
+  };
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) {
+        refreshStateFromStorage();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   useEffect(() => {
     try {
@@ -324,33 +438,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setCatalogFilters({ query: '', category: 'semua', location: 'semua' });
       setRoute('katalog');
       setActiveClaimBarangId(action.barangId);
-    } else if (action.type === 'chat') {
-      setPendingAction(null);
-      const item = items.find((i) => i.id === action.barangId);
-      if (item) {
-        const existing = conversations.find(
-          (c) => c.userId === user.id && c.barangId === item.id
-        );
-        if (existing) {
-          setActiveChatId(existing.id);
-        } else {
-          const created: Percakapan = {
-            id: `chat-${Date.now()}`,
-            barangId: item.id,
-            userId: user.id,
-            userNama: user.nama,
-            titikPengambilanId: item.titikPengambilanId,
-            pesan: [],
-            belumDibacaUser: 0,
-            belumDibacaPetugas: 0,
-            diperbaruiPada: new Date().toISOString(),
-          };
-          setConversations((prev) => [created, ...prev]);
-          setActiveChatId(created.id);
-        }
-      }
-      setUserDashboardTab('chat');
-      setRoute('user');
     }
   };
 
@@ -359,6 +446,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveClaimBarangId(null);
     if (role === 'guest') {
       setCurrentUserId('');
+      setActiveChatId(null);
       setRoute('beranda');
       pushToast('info', 'Mode Pengunjung Publik', 'Katalog terbuka tanpa perlu masuk akun.');
       return;
@@ -370,10 +458,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           users.find((u) => u.peran === role);
     if (!target) return;
     setCurrentUserId(target.id);
+    setActiveChatId(null);
     if (role === 'mahasiswa') {
       setUserDashboardTab('klaim');
       setRoute('user');
     } else if (role === 'petugas') {
+      setOfficerDashboardTab('ringkasan');
       setRoute('petugas');
     } else {
       setRoute('admin');
@@ -622,81 +712,96 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       return;
     }
-    if (currentUser.profilLengkap === false || !currentUser.nim) {
-      setPendingAction({ type: 'claim', barangId });
-      setRoute('lengkapi-profil');
-      pushToast('info', 'Lengkapi Profil', 'Lengkapi identitas kampus Anda sebelum mengajukan klaim.');
-      return;
-    }
     setActiveClaimBarangId(barangId);
   };
 
-  const openOrCreateConversation = (
-    barangId: string,
-    klaimId?: string,
-    targetUserId?: string
-  ): Percakapan | null => {
-    const item = items.find((i) => i.id === barangId);
-    const uid = targetUserId ?? currentUser?.id;
-    const owner = users.find((u) => u.id === uid);
-    if (!item || !owner) return null;
+  const openOrCreateGeneralConversation = (
+    opts?: GeneralConversationOptions
+  ): Percakapan => {
+    const topikClean = opts?.topik?.trim() || 'Pertanyaan Umum';
+    const lokasi = opts?.titikPengambilanId;
 
-    const existing = conversations.find(
-      (c) => c.userId === owner.id && c.barangId === item.id
-    );
-    if (existing) {
-      if (klaimId && !existing.klaimId) {
-        setConversations((prev) =>
-          prev.map((c) => (c.id === existing.id ? { ...c, klaimId } : c))
+    if (opts?.targetUserId) {
+      const targetUser = users.find((u) => u.id === opts.targetUserId);
+      const existingUserConv =
+        !opts.forceNew &&
+        conversations.find(
+          (c) =>
+            c.tipePengirim === 'user' &&
+            c.userId === opts.targetUserId &&
+            (!lokasi || c.titikPengambilanId === lokasi || !c.titikPengambilanId)
         );
-      }
-      return existing;
+      if (existingUserConv) return existingUserConv;
+
+      const created: Percakapan = {
+        id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        tipePengirim: 'user',
+        userId: opts.targetUserId,
+        userNama: targetUser?.nama ?? 'User Terdaftar',
+        topik: topikClean,
+        titikPengambilanId: lokasi ?? currentUser?.titikPengambilanId,
+        pesan: [],
+        belumDibacaUser: 0,
+        belumDibacaPetugas: 0,
+        diperbaruiPada: new Date().toISOString(),
+      };
+      conversationsRef.current = [created, ...conversationsRef.current];
+      setConversations(conversationsRef.current);
+      return created;
     }
 
-    const created: Percakapan = {
+    if (currentUser && currentUser.peran === 'mahasiswa') {
+      const existing =
+        !opts?.forceNew &&
+        conversationsRef.current.find(
+          (c) => c.tipePengirim === 'user' && c.userId === currentUser.id
+        );
+      if (existing) return existing;
+
+      const created: Percakapan = {
+        id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        tipePengirim: 'user',
+        userId: currentUser.id,
+        userNama: currentUser.nama,
+        topik: topikClean,
+        titikPengambilanId: lokasi,
+        pesan: [],
+        belumDibacaUser: 0,
+        belumDibacaPetugas: 0,
+        diperbaruiPada: new Date().toISOString(),
+      };
+      conversationsRef.current = [created, ...conversationsRef.current];
+      setConversations(conversationsRef.current);
+      return created;
+    }
+
+    // Pengunjung publik (belum login) — tidak wajib login atau NIM
+    const displayName = opts?.namaPengirim?.trim() || guestName.trim() || 'Pengunjung';
+    if (opts?.namaPengirim?.trim()) {
+      setGuestName(opts.namaPengirim.trim());
+    }
+    const existingGuest =
+      !opts?.forceNew &&
+      conversationsRef.current.find(
+        (c) => c.tipePengirim === 'tamu' && c.guestSessionId === guestSessionId
+      );
+    if (existingGuest) return existingGuest;
+
+    const createdGuest: Percakapan = {
       id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-      barangId: item.id,
-      klaimId,
-      userId: owner.id,
-      userNama: owner.nama,
-      titikPengambilanId: item.titikPengambilanId,
+      tipePengirim: 'tamu',
+      guestSessionId,
+      userNama: displayName,
+      topik: topikClean,
+      titikPengambilanId: lokasi,
       pesan: [],
       belumDibacaUser: 0,
       belumDibacaPetugas: 0,
       diperbaruiPada: new Date().toISOString(),
     };
-    setConversations((prev) => [created, ...prev]);
-    return created;
-  };
-
-  const startChatFlow = (barangId: string, klaimId?: string) => {
-    const item = items.find((i) => i.id === barangId);
-    if (!item) return;
-    if (!currentUser) {
-      setPendingAction({ type: 'chat', barangId });
-      setRoute('auth');
-      pushToast(
-        'info',
-        'Masuk Diperlukan untuk Chat',
-        `Masuk terlebih dahulu untuk menghubungi Petugas Pos terkait "${item.namaBarang}".`
-      );
-      return;
-    }
-    if (currentUser.peran !== 'mahasiswa') {
-      pushToast('info', 'Gunakan Tab Pesan', 'Buka tab Pesan pada dashboard Petugas Pos Anda.');
-      return;
-    }
-    if (currentUser.profilLengkap === false) {
-      setPendingAction({ type: 'chat', barangId });
-      setRoute('lengkapi-profil');
-      return;
-    }
-    const conv = openOrCreateConversation(barangId, klaimId, currentUser.id);
-    if (conv) {
-      setActiveChatId(conv.id);
-      setUserDashboardTab('chat');
-      setRoute('user');
-    }
+    conversationsRef.current = [createdGuest, ...conversationsRef.current];
+    setConversations(conversationsRef.current);
+    return createdGuest;
   };
 
   const submitClaim = (
@@ -737,8 +842,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       barangId: item.id,
       userId: currentUser.id,
       namaPengklaim: currentUser.nama,
-      identitasKampus: currentUser.nim ?? '-',
-      kontakPengklaim: currentUser.noTelepon,
+      identitasKampus: currentUser.nim?.trim() || undefined,
+      kontakPengklaim: currentUser.noTelepon?.trim() || undefined,
       ciriKhusus: input.ciriKhusus.trim(),
       informasiTambahan: input.informasiTambahan?.trim() || undefined,
       status: 'Menunggu Pemeriksaan',
@@ -840,35 +945,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     percakapanId: string,
     isi: string
   ): { ok: boolean; error?: string } => {
-    if (!currentUser) return { ok: false, error: 'Silakan masuk untuk mengirim pesan.' };
     const clean = isi.trim();
     if (!clean) return { ok: false, error: 'Pesan tidak boleh kosong.' };
-    const target = conversations.find((c) => c.id === percakapanId);
+    const target = conversationsRef.current.find((c) => c.id === percakapanId);
     if (!target) return { ok: false, error: 'Percakapan tidak ditemukan.' };
 
-    // Validasi hak akses percakapan
-    if (currentUser.peran === 'mahasiswa' && target.userId !== currentUser.id) {
-      return { ok: false, error: 'Anda tidak memiliki akses ke percakapan ini.' };
-    }
-    if (
-      currentUser.peran === 'petugas' &&
-      currentUser.titikPengambilanId &&
-      target.titikPengambilanId !== currentUser.titikPengambilanId
-    ) {
-      return { ok: false, error: 'Percakapan ini berada di pos lain.' };
+    // Validasi hak akses percakapan (Pengunjung publik, User login, Petugas, Admin)
+    if (!currentUser) {
+      if (target.tipePengirim !== 'tamu' || target.guestSessionId !== guestSessionId) {
+        return { ok: false, error: 'Anda hanya dapat mengirim pesan pada sesi chat Anda sendiri.' };
+      }
+    } else if (currentUser.peran === 'mahasiswa') {
+      if (target.tipePengirim !== 'user' || target.userId !== currentUser.id) {
+        return { ok: false, error: 'Anda tidak memiliki akses ke percakapan pengguna lain.' };
+      }
+    } else if (currentUser.peran === 'petugas') {
+      if (
+        target.titikPengambilanId &&
+        currentUser.titikPengambilanId &&
+        target.titikPengambilanId !== currentUser.titikPengambilanId
+      ) {
+        return { ok: false, error: 'Percakapan ini ditujukan ke pos lain.' };
+      }
     }
 
     const now = new Date().toISOString();
-    const msg: PesanChat = {
-      id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-      pengirimId: currentUser.id,
-      pengirimNama: currentUser.nama,
-      pengirimPeran: currentUser.peran,
-      isi: clean,
-      waktu: now,
-    };
+    const isVisitorSide = !currentUser || currentUser.peran === 'mahasiswa';
+    const msg: PesanChat = currentUser
+      ? {
+          id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          pengirimId: currentUser.id,
+          pengirimNama: currentUser.nama,
+          pengirimPeran: currentUser.peran,
+          isi: clean,
+          waktu: now,
+        }
+      : {
+          id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          pengirimId: guestSessionId,
+          pengirimNama: guestName.trim() || target.userNama || 'Pengunjung',
+          pengirimPeran: 'tamu',
+          isi: clean,
+          waktu: now,
+        };
 
-    const isFromUser = currentUser.peran === 'mahasiswa';
     setConversations((prev) =>
       prev.map((c) =>
         c.id === percakapanId
@@ -876,8 +996,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               ...c,
               pesan: [...c.pesan, msg],
               diperbaruiPada: now,
-              belumDibacaPetugas: isFromUser ? c.belumDibacaPetugas + 1 : 0,
-              belumDibacaUser: isFromUser ? 0 : c.belumDibacaUser + 1,
+              belumDibacaPetugas: isVisitorSide ? c.belumDibacaPetugas + 1 : 0,
+              belumDibacaUser: isVisitorSide ? 0 : c.belumDibacaUser + 1,
             }
           : c
       )
@@ -886,15 +1006,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const markConversationRead = (percakapanId: string) => {
-    if (!currentUser) return;
-    const isUser = currentUser.peran === 'mahasiswa';
     setConversations((prev) =>
       prev.map((c) => {
         if (c.id !== percakapanId) return c;
-        if (isUser && c.userId === currentUser.id && c.belumDibacaUser > 0) {
-          return { ...c, belumDibacaUser: 0 };
+        if (!currentUser) {
+          if (c.tipePengirim === 'tamu' && c.guestSessionId === guestSessionId && c.belumDibacaUser > 0) {
+            return { ...c, belumDibacaUser: 0 };
+          }
+          return c;
         }
-        if (!isUser && c.belumDibacaPetugas > 0) {
+        if (currentUser.peran === 'mahasiswa') {
+          if (c.tipePengirim === 'user' && c.userId === currentUser.id && c.belumDibacaUser > 0) {
+            return { ...c, belumDibacaUser: 0 };
+          }
+          return c;
+        }
+        if (c.belumDibacaPetugas > 0) {
           return { ...c, belumDibacaPetugas: 0 };
         }
         return c;
@@ -1240,9 +1367,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const resetDemoData = () => {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
     setPendingAction(null);
     setActiveClaimBarangId(null);
     setActiveChatId(null);
+    setGlobalChatOpen(false);
     setItems(INITIAL_ITEMS);
     setCategories(INITIAL_CATEGORIES);
     setUsers(INITIAL_USERS);
@@ -1275,16 +1404,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const getUnreadChatCount = () => {
-    if (!currentUser) return 0;
+    if (!currentUser) {
+      return conversations
+        .filter((c) => c.tipePengirim === 'tamu' && c.guestSessionId === guestSessionId)
+        .reduce((acc, c) => acc + c.belumDibacaUser, 0);
+    }
     if (currentUser.peran === 'mahasiswa') {
       return conversations
-        .filter((c) => c.userId === currentUser.id)
+        .filter((c) => c.tipePengirim === 'user' && c.userId === currentUser.id)
         .reduce((acc, c) => acc + c.belumDibacaUser, 0);
     }
     if (currentUser.peran === 'petugas') {
       return conversations
         .filter(
           (c) =>
+            !c.titikPengambilanId ||
             !currentUser.titikPengambilanId ||
             c.titikPengambilanId === currentUser.titikPengambilanId
         )
@@ -1304,6 +1438,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         conversations,
         logs,
         currentUser,
+        guestSessionId,
+        guestName,
+        setGuestName,
+        globalChatOpen,
+        setGlobalChatOpen,
         route,
         catalogQuery,
         catalogCategory,
@@ -1313,10 +1452,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeClaimBarangId,
         activeChatId,
         userDashboardTab,
+        officerDashboardTab,
         setRoute,
         setActiveClaimBarangId,
         setActiveChatId,
         setUserDashboardTab,
+        setOfficerDashboardTab,
         clearPendingAction,
         navigateToCatalog,
         setCatalogFilters,
@@ -1330,13 +1471,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateUserProfile,
         logout,
         startClaimFlow,
-        startChatFlow,
         submitClaim,
         markClaimReadByOfficer,
         updateClaimStatus,
-        openOrCreateConversation,
+        openOrCreateGeneralConversation,
         sendChatMessage,
         markConversationRead,
+        refreshStateFromStorage,
         addFoundItem,
         updateItem,
         updateItemStatus,

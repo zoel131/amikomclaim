@@ -22,8 +22,8 @@ export const UserDashboardPage: React.FC = () => {
     items,
     userDashboardTab,
     setUserDashboardTab,
+    setGlobalChatOpen,
     navigateToCatalog,
-    startChatFlow,
     updateUserProfile,
     getLocationById,
     getUnreadChatCount,
@@ -72,8 +72,8 @@ export const UserDashboardPage: React.FC = () => {
             Halo, {currentUser.nama}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Pantau perkembangan pengajuan klaim barang Anda dan koordinasi langsung dengan
-            Petugas Pos melalui pesan.
+            Pantau perkembangan pengajuan klaim barang Anda dan hubungi Petugas melalui fitur
+            Chat Umum kapan saja.
           </p>
         </div>
 
@@ -132,7 +132,7 @@ export const UserDashboardPage: React.FC = () => {
           }`}
         >
           <MessageSquare className="h-4 w-4" />
-          Pesan / Chat Petugas
+          Chat Umum
           {unreadChatCount > 0 && (
             <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-extrabold text-white">
               {unreadChatCount}
@@ -210,11 +210,11 @@ export const UserDashboardPage: React.FC = () => {
 
                         <button
                           type="button"
-                          onClick={() => startChatFlow(item.id, klm.id)}
+                          onClick={() => setGlobalChatOpen(true)}
                           className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2 text-xs font-bold text-violet-800 transition hover:bg-violet-100"
                         >
                           <MessageSquare className="h-4 w-4" />
-                          Chat Petugas Pos
+                          Chat Umum
                         </button>
                       </div>
 

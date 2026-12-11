@@ -21,7 +21,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
+import { OfficerTab, useApp } from '../../context/AppContext';
 import { SAMPLE_HANDOVER_PHOTOS, SAMPLE_UPLOAD_OPTIONS } from '../../data/seedData';
 import { Barang, Klaim, LokasiId, StatusBarang, StatusKlaim } from '../../types';
 import {
@@ -37,14 +37,6 @@ import { ItemDetailModal } from '../../components/common/ItemDetailModal';
 import { ArchiveDetailModal } from '../../components/common/ArchiveDetailModal';
 import { ChatPanel } from '../../components/chat/ChatPanel';
 import { HandoverPhotoPicker } from '../../components/officer/HandoverPhotoPicker';
-
-type OfficerTab =
-  | 'ringkasan'
-  | 'klaim'
-  | 'chat'
-  | 'catat'
-  | 'kelola'
-  | 'penyerahan';
 
 interface OfficerDashboardPageProps {
   initialClaimId?: string | null;
@@ -62,6 +54,8 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
     claims,
     logs,
     currentUser,
+    officerDashboardTab: tab,
+    setOfficerDashboardTab: setTab,
     setRoute,
     setActiveChatId,
     addFoundItem,
@@ -70,15 +64,13 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
     serahkanBarang,
     markClaimReadByOfficer,
     updateClaimStatus,
-    openOrCreateConversation,
+    openOrCreateGeneralConversation,
     pushToast,
     getLocationById,
     getCategoryName,
     getUnreadOfficerClaimsCount,
     getUnreadChatCount,
   } = useApp();
-
-  const [tab, setTab] = useState<OfficerTab>('ringkasan');
 
   // Klaim masuk state
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
@@ -307,11 +299,13 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
   };
 
   const handleOpenClaimChat = (klm: Klaim) => {
-    const conv = openOrCreateConversation(klm.barangId, klm.id, klm.userId);
-    if (conv) {
-      setActiveChatId(conv.id);
-      setTab('chat');
-    }
+    const conv = openOrCreateGeneralConversation({
+      targetUserId: klm.userId,
+      topik: 'Proses Klaim & Penyerahan',
+      titikPengambilanId: currentUser?.titikPengambilanId,
+    });
+    setActiveChatId(conv.id);
+    setTab('chat');
   };
 
   const myPosName = officerPos ? getLocationById(officerPos).nama : 'Semua Pos';
@@ -381,7 +375,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
               },
               {
                 id: 'chat' as OfficerTab,
-                label: 'Pesan / Chat User',
+                label: 'Pesan / Chat Pengunjung & User',
                 icon: <MessageSquare className="h-4 w-4" />,
                 badge: unreadChatCount,
               },
@@ -623,7 +617,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                             {item?.namaBarang ?? 'Barang'}
                           </p>
                           <p className="mt-0.5 text-xs text-slate-600">
-                            Pengklaim: {klm.namaPengklaim} ({klm.identitasKampus})
+                            Pengklaim: {klm.namaPengklaim}
                           </p>
                           <div className="mt-2.5 flex items-center justify-between gap-2">
                             <ClaimStatusBadge status={klm.status} />
@@ -666,7 +660,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                                 className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2 text-xs font-bold text-violet-800 hover:bg-violet-100"
                               >
                                 <MessageSquare className="h-4 w-4" />
-                                Hubungi User via Chat
+                                Buka Chat Pengunjung &amp; User
                               </button>
                             </div>
 
@@ -690,7 +684,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                               <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
                                 <div className="flex items-center gap-1.5 font-extrabold text-violet-900">
                                   <UserCheck className="h-4 w-4" />
-                                  Profil User Pengklaim
+                                  Data Pengklaim
                                 </div>
                                 <div>
                                   <p className="text-[11px] text-slate-500">Nama User</p>
@@ -698,20 +692,9 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                                     {activeClaim.namaPengklaim}
                                   </p>
                                 </div>
-                                <div>
-                                  <p className="text-[11px] text-slate-500">
-                                    Identitas Kampus / NIM
-                                  </p>
-                                  <p className="font-bold text-slate-900">
-                                    {activeClaim.identitasKampus}
-                                  </p>
-                                </div>
-                                <div>
-                                  <p className="text-[11px] text-slate-500">Kontak User</p>
-                                  <p className="font-bold text-slate-900">
-                                    {activeClaim.kontakPengklaim}
-                                  </p>
-                                </div>
+                                <p className="text-[11px] leading-relaxed text-slate-500">
+                                  Pencocokan klaim mengutamakan kesesuaian ciri khusus barang, serta verifikasi identitas asli saat pengambilan di pos.
+                                </p>
                               </div>
                             </div>
 

@@ -120,10 +120,8 @@ export const AuthPage: React.FC = () => {
             <ArrowRight className="h-4 w-4 shrink-0 text-violet-700" />
             <span>
               Masuk atau daftar untuk melanjutkan{' '}
-              <strong>
-                {pendingAction?.type === 'claim' ? 'pengajuan klaim' : 'chat Petugas Pos'}
-              </strong>{' '}
-              pada barang: <strong>{pendingItem.namaBarang}</strong> ({pendingItem.kodeBarang}).
+              <strong>pengajuan klaim</strong> pada barang:{' '}
+              <strong>{pendingItem.namaBarang}</strong> ({pendingItem.kodeBarang}).
             </span>
           </div>
           <button

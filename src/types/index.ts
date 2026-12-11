@@ -95,8 +95,8 @@ export interface Klaim {
   barangId: string;
   userId: string;
   namaPengklaim: string;
-  identitasKampus: string;
-  kontakPengklaim: string;
+  identitasKampus?: string;
+  kontakPengklaim?: string;
   ciriKhusus: string;
   informasiTambahan?: string;
   status: StatusKlaim;
@@ -111,18 +111,21 @@ export interface PesanChat {
   id: string;
   pengirimId: string;
   pengirimNama: string;
-  pengirimPeran: Role;
+  pengirimPeran: Role | 'tamu';
   isi: string;
   waktu: string;
 }
 
 export interface Percakapan {
   id: string;
-  barangId: string;
+  barangId?: string;
   klaimId?: string;
-  userId: string;
+  tipePengirim: 'tamu' | 'user';
+  guestSessionId?: string;
+  userId?: string;
   userNama: string;
-  titikPengambilanId: LokasiId;
+  topik: string;
+  titikPengambilanId?: LokasiId;
   pesan: PesanChat[];
   belumDibacaUser: number;
   belumDibacaPetugas: number;
@@ -130,7 +133,7 @@ export interface Percakapan {
 }
 
 export interface PendingAction {
-  type: 'claim' | 'chat';
+  type: 'claim';
   barangId: string;
 }
 
