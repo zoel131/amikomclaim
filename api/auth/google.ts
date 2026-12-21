@@ -10,7 +10,32 @@ interface GoogleTokenInfoResponse {
   exp?: string;
 }
 
-function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+function readJsonBody(
+  req: IncomingMessage & { body?: unknown }
+): Promise<Record<string, unknown>> {
+  if (req.body !== undefined && req.body !== null) {
+    if (Buffer.isBuffer(req.body)) {
+      try {
+        const text = req.body.toString('utf8');
+        return Promise.resolve(text ? (JSON.parse(text) as Record<string, unknown>) : {});
+      } catch {
+        return Promise.reject(new Error('Body JSON tidak valid'));
+      }
+    }
+    if (typeof req.body === 'string') {
+      try {
+        return Promise.resolve(
+          req.body ? (JSON.parse(req.body) as Record<string, unknown>) : {}
+        );
+      } catch {
+        return Promise.reject(new Error('Body JSON tidak valid'));
+      }
+    }
+    if (typeof req.body === 'object') {
+      return Promise.resolve(req.body as Record<string, unknown>);
+    }
+  }
+
   return new Promise((resolve, reject) => {
     let raw = '';
     req.on('data', (chunk) => {
@@ -91,7 +116,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       });
     }
 
-    if (info.email_verified !== 'true' || !info.email || !info.sub) {
+    if (String(info.email_verified) !== 'true' || !info.email || !info.sub) {
       return sendJson(res, 401, {
         ok: false,
         error: 'Email akun Google belum terverifikasi.',
@@ -107,7 +132,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     };
 
     const signedToken = signSessionToken(userPayload, sessionSecret);
-    const isProd = process.env.NODE_ENV === 'production';
+    const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
     const cookie = [
       `amikomclaim_session=${signedToken}`,
       'Path=/',
