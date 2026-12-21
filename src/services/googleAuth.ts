@@ -165,3 +165,66 @@ export async function signInWithGoogleOAuth(): Promise<{
 
   return verifyGoogleTokenOnBackend(credential);
 }
+
+export interface RenderGoogleButtonOptions {
+  mode: 'login' | 'register';
+  onVerifying?: () => void;
+  onResult: (res: { ok: boolean; user?: GoogleUserPayload; error?: string }) => void;
+}
+
+export async function renderGoogleSignInButton(
+  container: HTMLElement,
+  options: RenderGoogleButtonOptions
+): Promise<() => void> {
+  const clientId = getGoogleClientId();
+  if (!clientId) {
+    return () => {};
+  }
+
+  let disposed = false;
+  await loadGoogleIdentityScript();
+
+  if (disposed) {
+    return () => {};
+  }
+  if (!window.google?.accounts?.id) {
+    throw new Error('Layanan Google Identity Services tidak tersedia di peramban ini.');
+  }
+
+  window.google.accounts.id.initialize({
+    client_id: clientId,
+    callback: async (resp) => {
+      if (disposed) return;
+      if (!resp.credential) {
+        options.onResult({
+          ok: false,
+          error: 'Token kredensial Google tidak diterima. Silakan coba lagi.',
+        });
+        return;
+      }
+      options.onVerifying?.();
+      const verified = await verifyGoogleTokenOnBackend(resp.credential);
+      if (!disposed) {
+        options.onResult(verified);
+      }
+    },
+  });
+
+  container.innerHTML = '';
+  const width = Math.max(240, Math.min(400, Math.floor(container.clientWidth || 360)));
+  window.google.accounts.id.renderButton(container, {
+    type: 'standard',
+    theme: 'outline',
+    size: 'large',
+    text: options.mode === 'login' ? 'signin_with' : 'signup_with',
+    shape: 'rectangular',
+    logo_alignment: 'left',
+    locale: 'id',
+    width,
+  });
+
+  return () => {
+    disposed = true;
+    container.innerHTML = '';
+  };
+}

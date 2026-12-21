@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -11,6 +11,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import {
   isGoogleAuthConfigured,
+  renderGoogleSignInButton,
   signInWithGoogleOAuth,
 } from '../../services/googleAuth';
 
@@ -42,12 +43,59 @@ export const AuthPage: React.FC = () => {
   // Google OAuth state
   const [googleLoading, setGoogleLoading] = useState(false);
   const [googleFeedback, setGoogleFeedback] = useState('');
+  const googleButtonRef = useRef<HTMLDivElement | null>(null);
+  const completeGoogleLoginRef = useRef(completeGoogleLogin);
+  completeGoogleLoginRef.current = completeGoogleLogin;
 
   const pendingItem = pendingAction
     ? items.find((i) => i.id === pendingAction.barangId)
     : null;
 
   const googleConfigured = isGoogleAuthConfigured();
+
+  useEffect(() => {
+    if (!googleConfigured || !googleButtonRef.current) return;
+    let cleanup: (() => void) | undefined;
+    let cancelled = false;
+
+    renderGoogleSignInButton(googleButtonRef.current, {
+      mode,
+      onVerifying: () => {
+        setGoogleFeedback('');
+        setLoginError('');
+        setRegError('');
+        setGoogleLoading(true);
+      },
+      onResult: async (res) => {
+        if (!res.ok || !res.user) {
+          setGoogleLoading(false);
+          setGoogleFeedback(res.error ?? 'Autentikasi Google gagal.');
+          return;
+        }
+        await completeGoogleLoginRef.current(res.user);
+        setGoogleLoading(false);
+      },
+    })
+      .then((fn) => {
+        if (cancelled) {
+          fn();
+        } else {
+          cleanup = fn;
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setGoogleFeedback(
+            'Gagal memuat tombol Google Sign-In. Pastikan koneksi internet aktif dan tidak diblokir ad-blocker.'
+          );
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [googleConfigured, mode]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,38 +214,50 @@ export const AuthPage: React.FC = () => {
 
           {/* Tombol Google Auth */}
           <div className="mt-6">
-            <button
-              type="button"
-              onClick={handleGoogleAuth}
-              disabled={googleLoading}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 shadow-2xs transition hover:bg-slate-50 disabled:opacity-60"
-            >
-              {googleLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin text-violet-700" />
-              ) : (
-                <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="#4285F4"
-                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-                  />
-                </svg>
-              )}
-              <span>
-                {mode === 'login' ? 'Masuk dengan Google' : 'Daftar dengan Google'}
-              </span>
-            </button>
+            {googleConfigured ? (
+              <div className="relative flex min-h-[44px] w-full flex-col items-center justify-center">
+                <div ref={googleButtonRef} className="flex w-full justify-center" />
+                {googleLoading && (
+                  <div className="mt-2 flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Memverifikasi akun Google...</span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleGoogleAuth}
+                disabled={googleLoading}
+                className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 shadow-2xs transition hover:bg-slate-50 disabled:opacity-60"
+              >
+                {googleLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-violet-700" />
+                ) : (
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                    />
+                  </svg>
+                )}
+                <span>
+                  {mode === 'login' ? 'Masuk dengan Google' : 'Daftar dengan Google'}
+                </span>
+              </button>
+            )}
 
             <p className="mt-2 text-center text-[11px] text-slate-500">
               {googleConfigured
