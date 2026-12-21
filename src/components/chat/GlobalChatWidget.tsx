@@ -17,15 +17,15 @@ import { formatTanggalWaktuIndonesia } from '../../utils/validators';
 
 const GENERAL_TOPICS = [
   'Pertanyaan Umum',
-  'Barang Hilang / Temuan',
-  'Lokasi 4 Pos Resmi',
-  'Proses Klaim & Penyerahan',
+  'Laporan Penemuan Barang',
+  'Klaim Barang',
+  'Kendala Sistem',
 ];
 
 const QUICK_PROMPTS = [
+  'Bagaimana cara melaporkan penemuan barang?',
   'Di mana saja lokasi 4 pos resmi AmikomClaim?',
   'Bagaimana alur klaim & pengambilan barang?',
-  'Jam operasional layanan pos hari ini?',
 ];
 
 export const GlobalChatWidget: React.FC = () => {
@@ -40,7 +40,7 @@ export const GlobalChatWidget: React.FC = () => {
     setGlobalChatOpen,
     activeChatId,
     setActiveChatId,
-    setOfficerDashboardTab,
+    setAdminDashboardTab,
     setRoute,
     openOrCreateGeneralConversation,
     sendChatMessage,
@@ -97,48 +97,52 @@ export const GlobalChatWidget: React.FC = () => {
     }
   }, [globalChatOpen, selectedConv?.pesan.length]);
 
-  const isStaff = currentUser?.peran === 'petugas' || currentUser?.peran === 'admin';
+  const isOfficer = currentUser?.peran === 'petugas';
+  const isAdmin = currentUser?.peran === 'admin';
+
+  // Petugas Pos tidak memiliki akses ke fitur Chat Administrator
+  if (isOfficer) {
+    return null;
+  }
 
   const handleLauncherClick = () => {
-    if (currentUser?.peran === 'petugas') {
-      setOfficerDashboardTab('chat');
-      setRoute('petugas');
-      return;
-    }
-    if (currentUser?.peran === 'admin') {
+    if (isAdmin) {
+      setAdminDashboardTab('chat');
       setRoute('admin');
       return;
     }
     setGlobalChatOpen(!globalChatOpen);
   };
 
-  const handleStartConversation = (initialMessage?: string) => {
+  const handleStartConversation = async (initialMessage?: string) => {
     setSendError('');
-    const conv = openOrCreateGeneralConversation({
+    const conv = await openOrCreateGeneralConversation({
       topik: topicInput,
       titikPengambilanId: posInput || undefined,
       namaPengirim: !currentUser ? nameInput : undefined,
       forceNew: myConversations.length > 0 && showNewForm,
     });
+    if (!conv) {
+      setSendError('Gagal memulai percakapan.');
+      return;
+    }
     setActiveChatId(conv.id);
     setShowNewForm(false);
 
     if (initialMessage) {
       setSending(true);
-      window.setTimeout(() => {
-        const res = sendChatMessage(conv.id, initialMessage);
-        setSending(false);
-        if (!res.ok) {
-          setSendError(res.error ?? 'Gagal mengirim pesan.');
-          return;
-        }
-        setJustSent(true);
-        window.setTimeout(() => setJustSent(false), 2500);
-      }, 150);
+      const res = await sendChatMessage(conv.id, initialMessage);
+      setSending(false);
+      if (!res.ok) {
+        setSendError(res.error ?? 'Gagal mengirim pesan.');
+        return;
+      }
+      setJustSent(true);
+      window.setTimeout(() => setJustSent(false), 2500);
     }
   };
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     setSendError('');
     setHasNewReplyBanner(false);
@@ -150,36 +154,39 @@ export const GlobalChatWidget: React.FC = () => {
 
     let targetConv = selectedConv;
     if (!targetConv || showNewForm) {
-      targetConv = openOrCreateGeneralConversation({
+      const createdConv = await openOrCreateGeneralConversation({
         topik: topicInput,
         titikPengambilanId: posInput || undefined,
         namaPengirim: !currentUser ? nameInput : undefined,
         forceNew: Boolean(showNewForm),
       });
-      setActiveChatId(targetConv.id);
+      if (!createdConv) {
+        setSendError('Gagal membuat percakapan baru.');
+        return;
+      }
+      targetConv = createdConv;
+      setActiveChatId(createdConv.id);
       setShowNewForm(false);
     }
 
     setSending(true);
-    window.setTimeout(() => {
-      const res = sendChatMessage(targetConv!.id, clean);
-      setSending(false);
-      if (!res.ok) {
-        setSendError(res.error ?? 'Gagal mengirim pesan.');
-        return;
-      }
-      setDraft('');
-      setJustSent(true);
-      window.setTimeout(() => setJustSent(false), 2500);
-    }, 150);
+    const res = await sendChatMessage(targetConv.id, clean);
+    setSending(false);
+    if (!res.ok) {
+      setSendError(res.error ?? 'Gagal mengirim pesan.');
+      return;
+    }
+    setDraft('');
+    setJustSent(true);
+    window.setTimeout(() => setJustSent(false), 2500);
   };
 
   return (
     <div className="pointer-events-none fixed inset-x-3 bottom-4 z-[55] flex flex-col items-end gap-3 sm:inset-x-auto sm:right-6 sm:bottom-5">
-      {/* Drawer Chat Umum (untuk Pengunjung Publik & User Login) */}
-      {globalChatOpen && !isStaff && (
+      {/* Drawer Chat Administrator (untuk Pengunjung Publik & User Login) */}
+      {globalChatOpen && !isAdmin && (
         <section
-          aria-label="Chat Umum AmikomClaim"
+          aria-label="Chat Administrator AmikomClaim"
           className="pointer-events-auto flex max-h-[78vh] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:w-[400px]"
         >
           {/* Header */}
@@ -189,7 +196,7 @@ export const GlobalChatWidget: React.FC = () => {
                 <MessageSquare className="h-4 w-4 text-amber-300" />
               </div>
               <div className="min-w-0">
-                <h2 className="truncate text-sm font-extrabold">Chat Umum AmikomClaim</h2>
+                <h2 className="truncate text-sm font-extrabold">Chat Administrator</h2>
                 <p className="truncate text-[11px] text-violet-100">
                   {currentUser
                     ? `Masuk sebagai ${currentUser.nama}`
@@ -223,9 +230,9 @@ export const GlobalChatWidget: React.FC = () => {
           <div className="flex shrink-0 items-start gap-2 border-b border-slate-200 bg-slate-50 px-3.5 py-2 text-[11px] text-slate-600">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-700" />
             <span>
-              Tanya seputar layanan, lokasi 4 pos resmi, barang hilang/temuan, atau proses
-              klaim. Pesan disimpan di sesi browser ini (gunakan tombol segarkan untuk cek
-              balasan petugas).
+              Tanya langsung kepada <strong>Administrator</strong> seputar layanan, laporan
+              penemuan, klaim, atau kendala sistem. Pesan tersimpan di browser demo (klik
+              segarkan untuk cek balasan).
             </span>
           </div>
 
@@ -269,7 +276,7 @@ export const GlobalChatWidget: React.FC = () => {
             {(!selectedConv || showNewForm) ? (
               <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
                 <p className="font-extrabold text-slate-900">
-                  Mulai Percakapan Umum dengan Petugas
+                  Mulai Percakapan dengan Administrator
                 </p>
 
                 {!currentUser && (
@@ -357,14 +364,14 @@ export const GlobalChatWidget: React.FC = () => {
 
                 {hasNewReplyBanner && (
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-800">
-                    Ada balasan baru dari Petugas Pos.
+                    Ada balasan baru dari Administrator.
                   </div>
                 )}
 
                 {selectedConv.pesan.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
                     Chat belum memiliki pesan. Tulis pertanyaan Anda di bawah untuk dikirim ke
-                    Petugas.
+                    Administrator.
                   </div>
                 ) : (
                   <div className="space-y-2.5">
@@ -412,7 +419,7 @@ export const GlobalChatWidget: React.FC = () => {
             {justSent && !sendError && (
               <div className="mb-2 flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
                 <CheckCheck className="h-3.5 w-3.5 shrink-0" />
-                <span>Pesan terkirim ke Petugas.</span>
+                <span>Pesan terkirim ke Administrator.</span>
               </div>
             )}
 
@@ -451,12 +458,10 @@ export const GlobalChatWidget: React.FC = () => {
         onClick={handleLauncherClick}
         className="pointer-events-auto relative inline-flex items-center gap-2 rounded-full bg-violet-700 px-4 py-2.5 text-sm font-bold text-white shadow-xl ring-2 ring-white transition hover:bg-violet-800"
         aria-label={
-          currentUser?.peran === 'petugas'
-            ? 'Buka Pesan Pengunjung dan User'
-            : 'Buka Chat Umum Petugas'
+          isAdmin ? 'Buka Inbox Chat Administrator' : 'Buka Chat Administrator'
         }
       >
-        {globalChatOpen && !isStaff ? (
+        {globalChatOpen && !isAdmin ? (
           <>
             <X className="h-5 w-5" />
             <span>Tutup Chat</span>
@@ -464,9 +469,7 @@ export const GlobalChatWidget: React.FC = () => {
         ) : (
           <>
             <MessageSquare className="h-5 w-5" />
-            <span>
-              {currentUser?.peran === 'petugas' ? 'Chat Masuk' : 'Chat Umum'}
-            </span>
+            <span>{isAdmin ? 'Chat Masuk' : 'Chat Admin'}</span>
           </>
         )}
         {unreadCount > 0 && (

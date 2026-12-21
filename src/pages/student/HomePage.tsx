@@ -5,6 +5,7 @@ import {
   Building2,
   Calendar,
   Clock,
+  FilePlus2,
   IdCard,
   MapPin,
   PackageCheck,
@@ -62,9 +63,9 @@ export const HomePage: React.FC = () => {
               </h1>
               <p className="mt-4 max-w-2xl text-sm leading-relaxed text-violet-100 sm:text-base">
                 <strong>AmikomClaim</strong> membuka katalog barang temuan untuk seluruh
-                pengunjung tanpa perlu login terlebih dahulu. Bila menemukan barang milik
-                Anda, login dan ajukan klaim barang lalu ambil di salah satu dari empat pos
-                resmi kampus, atau tanyakan informasi layanan melalui Chat Umum.
+                pengunjung tanpa perlu login. Menemukan barang? Laporkan langsung melalui
+                website lalu serahkan ke Pos tujuan. Bila menemukan barang milik Anda, login
+                dan ajukan klaim, atau hubungi Administrator melalui Chat Admin.
               </p>
 
               {/* Kolom Pencarian Barang Hilang */}
@@ -103,11 +104,19 @@ export const HomePage: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setRoute('lapor-penemuan')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-violet-900 shadow-sm transition hover:bg-violet-50"
+                >
+                  <FilePlus2 className="h-4 w-4" />
+                  Laporkan Penemuan Barang
+                </button>
+                <button
+                  type="button"
                   onClick={() => setRoute('sudah-diambil')}
                   className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-xs transition hover:bg-white/20"
                 >
                   <Archive className="h-4 w-4" />
-                  Arsip Barang Sudah Diambil ({claimedItems.length})
+                  Arsip ({claimedItems.length})
                 </button>
               </div>
             </div>
@@ -139,8 +148,8 @@ export const HomePage: React.FC = () => {
                       <p className="text-sm font-bold">Klik Klaim Barang &amp; Masuk Akun</p>
                       <p className="text-xs text-violet-100">
                         Login dengan email atau Google saat akan mengklaim dan isi ciri
-                        khusus kepemilikan. Untuk tanya jawab umum, gunakan Chat Umum tanpa
-                        perlu login.
+                        khusus kepemilikan. Untuk tanya jawab, gunakan Chat Administrator
+                        tanpa perlu login.
                       </p>
                     </div>
                   </div>

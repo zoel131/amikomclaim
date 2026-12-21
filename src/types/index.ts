@@ -15,9 +15,19 @@ export type StatusKlaim =
   | 'Ditolak'
   | 'Selesai';
 
+export type StatusLaporanPenemuan =
+  | 'Menunggu Penyerahan'
+  | 'Barang Diterima Pos'
+  | 'Perlu Perbaikan'
+  | 'Ditolak'
+  | 'Selesai';
+
+export type StatusPercakapan = 'Terbuka' | 'Selesai';
+
 export type PageRoute =
   | 'beranda'
   | 'katalog'
+  | 'lapor-penemuan'
   | 'sudah-diambil'
   | 'user'
   | 'lengkapi-profil'
@@ -126,10 +136,49 @@ export interface Percakapan {
   userNama: string;
   topik: string;
   titikPengambilanId?: LokasiId;
+  status?: StatusPercakapan;
   pesan: PesanChat[];
   belumDibacaUser: number;
   belumDibacaPetugas: number;
   diperbaruiPada: string;
+}
+
+export interface RiwayatStatusLaporan {
+  status: StatusLaporanPenemuan;
+  waktu: string;
+  olehNama: string;
+  catatan?: string;
+}
+
+export interface LaporanPenemuan {
+  id: string;
+  reportCode: string;
+  reporterUserId?: string;
+  guestSessionId?: string;
+  reporterName: string;
+  reporterNim?: string;
+  reporterPhone: string;
+  reporterEmail?: string;
+  itemName: string;
+  categoryId: string;
+  description: string;
+  photoUrl: string;
+  foundDate: string;
+  foundLocation: string;
+  chronology?: string;
+  destinationLocationId: LokasiId;
+  status: StatusLaporanPenemuan;
+  rejectionReason?: string;
+  adminNote?: string;
+  readByOfficer: boolean;
+  readByAdmin: boolean;
+  receivedBy?: string;
+  receivedByName?: string;
+  receivedAt?: string;
+  itemId?: string;
+  createdAt: string;
+  updatedAt: string;
+  riwayatStatus: RiwayatStatusLaporan[];
 }
 
 export interface PendingAction {
@@ -144,7 +193,14 @@ export interface AktivitasLog {
   aktorPeran: Role;
   aksi: string;
   detail: string;
-  kategoriLog: 'pendataan' | 'klaim' | 'penyerahan' | 'moderasi' | 'pengguna' | 'sistem';
+  kategoriLog:
+    | 'pendataan'
+    | 'laporan'
+    | 'klaim'
+    | 'penyerahan'
+    | 'moderasi'
+    | 'pengguna'
+    | 'sistem';
 }
 
 export interface ToastMessage {
