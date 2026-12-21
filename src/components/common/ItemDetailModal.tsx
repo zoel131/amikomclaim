@@ -144,7 +144,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({ item, onClose 
                   <p className="text-[11px] leading-relaxed text-violet-900">
                     {currentUser
                       ? 'Ajukan klaim kepemilikan agar Petugas Pos dapat memverifikasi sebelum pengambilan di pos.'
-                      : 'Belum masuk? Klik Klaim Barang untuk masuk/daftar lalu kembali mengajukan klaim. Untuk pertanyaan umum, gunakan tombol Chat Umum di pojok kanan bawah.'}
+                      : 'Belum masuk? Klik Klaim Barang untuk masuk/daftar lalu kembali mengajukan klaim. Untuk pertanyaan layanan, gunakan tombol Chat Admin di pojok kanan bawah.'}
                   </p>
                 </div>
               )}

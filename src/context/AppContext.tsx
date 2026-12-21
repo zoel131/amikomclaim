@@ -4,6 +4,7 @@ import {
   Barang,
   Kategori,
   Klaim,
+  LaporanPenemuan,
   LokasiId,
   PageRoute,
   PendingAction,
@@ -11,6 +12,8 @@ import {
   Role,
   StatusBarang,
   StatusKlaim,
+  StatusLaporanPenemuan,
+  StatusPercakapan,
   TitikPengambilan,
   ToastMessage,
   User,
@@ -93,11 +96,40 @@ export interface GoogleUserPayload {
 
 export type OfficerTab =
   | 'ringkasan'
+  | 'verifikasi-penerimaan'
   | 'klaim'
-  | 'chat'
   | 'catat'
   | 'kelola'
   | 'penyerahan';
+
+export type UserDashboardTab = 'klaim' | 'laporan' | 'chat' | 'profil';
+
+export type AdminTab =
+  | 'statistik'
+  | 'laporan'
+  | 'chat'
+  | 'barang'
+  | 'arsip'
+  | 'pengguna'
+  | 'kategori'
+  | 'lokasi'
+  | 'aktivitas';
+
+export interface SubmitFoundReportInput {
+  reporterName?: string;
+  reporterNim?: string;
+  reporterPhone: string;
+  reporterEmail?: string;
+  itemName: string;
+  categoryId: string;
+  description: string;
+  photoUrl: string;
+  foundDate: string;
+  foundLocation: string;
+  chronology?: string;
+  destinationLocationId: LokasiId;
+  statementConfirmed: boolean;
+}
 
 export interface GeneralConversationOptions {
   topik?: string;
@@ -116,6 +148,7 @@ interface BootstrapResponse {
     locations: TitikPengambilan[];
     claims: Klaim[];
     conversations: Percakapan[];
+    foundReports: LaporanPenemuan[];
     users: User[];
     logs: AktivitasLog[];
     demoMode: boolean;
@@ -129,6 +162,7 @@ interface AppContextValue {
   locations: TitikPengambilan[];
   claims: Klaim[];
   conversations: Percakapan[];
+  foundReports: LaporanPenemuan[];
   logs: AktivitasLog[];
   currentUser: User | null;
   demoMode: boolean;
@@ -145,13 +179,15 @@ interface AppContextValue {
   pendingAction: PendingAction | null;
   activeClaimBarangId: string | null;
   activeChatId: string | null;
-  userDashboardTab: 'klaim' | 'chat' | 'profil';
+  userDashboardTab: UserDashboardTab;
   officerDashboardTab: OfficerTab;
+  adminDashboardTab: AdminTab;
   setRoute: (route: PageRoute) => void;
   setActiveClaimBarangId: (id: string | null) => void;
   setActiveChatId: (id: string | null) => void;
-  setUserDashboardTab: (tab: 'klaim' | 'chat' | 'profil') => void;
+  setUserDashboardTab: (tab: UserDashboardTab) => void;
   setOfficerDashboardTab: (tab: OfficerTab) => void;
+  setAdminDashboardTab: (tab: AdminTab) => void;
   clearPendingAction: () => void;
   navigateToCatalog: (opts?: { query?: string; category?: string; location?: string }) => void;
   setCatalogFilters: (opts: { query?: string; category?: string; location?: string }) => void;
@@ -191,6 +227,31 @@ interface AppContextValue {
     isi: string
   ) => Promise<{ ok: boolean; error?: string }>;
   markConversationRead: (percakapanId: string) => Promise<void>;
+  updateConversationStatus: (
+    percakapanId: string,
+    status: StatusPercakapan
+  ) => Promise<{ ok: boolean; error?: string }>;
+  submitFoundReport: (
+    input: SubmitFoundReportInput
+  ) => Promise<{ ok: boolean; error?: string; report?: LaporanPenemuan }>;
+  trackFoundReport: (
+    reportCode: string,
+    contact: string
+  ) => Promise<{ ok: boolean; error?: string; report?: LaporanPenemuan }>;
+  markReportRead: (reportId: string) => Promise<void>;
+  confirmReceiveReport: (
+    reportId: string,
+    note?: string
+  ) => Promise<{ ok: boolean; error?: string; report?: LaporanPenemuan; item?: Barang }>;
+  rejectFoundReport: (
+    reportId: string,
+    reason: string,
+    status?: 'Ditolak' | 'Perlu Perbaikan'
+  ) => Promise<{ ok: boolean; error?: string; report?: LaporanPenemuan }>;
+  moderateFoundReport: (
+    reportId: string,
+    patch: { status?: StatusLaporanPenemuan; adminNote?: string }
+  ) => Promise<{ ok: boolean; error?: string }>;
   refreshStateFromStorage: () => Promise<void>;
   addFoundItem: (input: NewItemInput) => Promise<Barang | null>;
   updateItem: (
@@ -220,6 +281,8 @@ interface AppContextValue {
   getLocationById: (id: LokasiId) => TitikPengambilan;
   getCategoryName: (id: string) => string;
   getUnreadOfficerClaimsCount: (lokasiId?: LokasiId) => number;
+  getUnreadOfficerReportsCount: (lokasiId?: LokasiId) => number;
+  getUnreadAdminReportsCount: () => number;
   getUnreadChatCount: () => number;
 }
 
@@ -232,6 +295,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [locations, setLocations] = useState<TitikPengambilan[]>(OFFICIAL_LOCATIONS);
   const [claims, setClaims] = useState<Klaim[]>([]);
   const [conversations, setConversations] = useState<Percakapan[]>([]);
+  const [foundReports, setFoundReports] = useState<LaporanPenemuan[]>([]);
   const [logs, setLogs] = useState<AktivitasLog[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [demoMode, setDemoMode] = useState<boolean>(true);
@@ -245,8 +309,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
   const [activeClaimBarangId, setActiveClaimBarangId] = useState<string | null>(null);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
-  const [userDashboardTab, setUserDashboardTab] = useState<'klaim' | 'chat' | 'profil'>('klaim');
+  const [userDashboardTab, setUserDashboardTab] = useState<UserDashboardTab>('klaim');
   const [officerDashboardTab, setOfficerDashboardTab] = useState<OfficerTab>('ringkasan');
+  const [adminDashboardTab, setAdminDashboardTab] = useState<AdminTab>('statistik');
   const [guestSessionId] = useState<string>(() => getOrCreateGuestSessionId());
   const [guestName, setGuestNameState] = useState<string>(() => loadInitialGuestName());
   const [globalChatOpen, setGlobalChatOpen] = useState<boolean>(false);
@@ -302,6 +367,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setLocations(d.locations.length > 0 ? d.locations : OFFICIAL_LOCATIONS);
     setClaims(d.claims);
     setConversations(d.conversations);
+    setFoundReports(d.foundReports ?? []);
     setUsers(d.users);
     setLogs(d.logs);
     setDemoMode(d.demoMode);
@@ -709,6 +775,148 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  const updateConversationStatus = async (
+    percakapanId: string,
+    status: StatusPercakapan
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await apiRequest<{ ok: boolean; status: StatusPercakapan }>(
+      `/api/chats/${encodeURIComponent(percakapanId)}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }
+    );
+    if (!res.ok) {
+      pushToast('error', 'Gagal Memperbarui Status Chat', res.error);
+      return { ok: false, error: res.error };
+    }
+    setConversations((prev) =>
+      prev.map((c) => (c.id === percakapanId ? { ...c, status } : c))
+    );
+    pushToast(
+      'success',
+      status === 'Selesai' ? 'Percakapan Ditandai Selesai' : 'Percakapan Dibuka Kembali'
+    );
+    return { ok: true };
+  };
+
+  const submitFoundReport = async (
+    input: SubmitFoundReportInput
+  ): Promise<{ ok: boolean; error?: string; report?: LaporanPenemuan }> => {
+    const res = await apiRequest<{ ok: boolean; report: LaporanPenemuan }>('/api/reports', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    if (!res.ok || !res.data?.report) {
+      return { ok: false, error: res.error ?? 'Gagal mengirim laporan penemuan.' };
+    }
+    await refreshBootstrap();
+    const destName = getLocationById(input.destinationLocationId).nama;
+    pushToast(
+      'success',
+      'Laporan Berhasil Dikirim',
+      `Kode ${res.data.report.reportCode} diteruskan ke ${destName}. Silakan bawa barang fisik ke Pos tujuan.`
+    );
+    return { ok: true, report: res.data.report };
+  };
+
+  const trackFoundReport = async (
+    reportCode: string,
+    contact: string
+  ): Promise<{ ok: boolean; error?: string; report?: LaporanPenemuan }> => {
+    const res = await apiRequest<{ ok: boolean; report: LaporanPenemuan }>(
+      '/api/reports/track',
+      {
+        method: 'POST',
+        body: JSON.stringify({ reportCode, contact }),
+      }
+    );
+    if (!res.ok || !res.data?.report) {
+      return { ok: false, error: res.error ?? 'Laporan tidak ditemukan.' };
+    }
+    return { ok: true, report: res.data.report };
+  };
+
+  const markReportRead = async (reportId: string) => {
+    setFoundReports((prev) =>
+      prev.map((r) => {
+        if (r.id !== reportId) return r;
+        if (currentUser?.peran === 'petugas') return { ...r, readByOfficer: true };
+        if (currentUser?.peran === 'admin') return { ...r, readByAdmin: true };
+        return r;
+      })
+    );
+    await apiRequest(`/api/reports/${encodeURIComponent(reportId)}/read`, {
+      method: 'PATCH',
+    });
+  };
+
+  const confirmReceiveReport = async (
+    reportId: string,
+    note?: string
+  ): Promise<{ ok: boolean; error?: string; report?: LaporanPenemuan; item?: Barang }> => {
+    const res = await apiRequest<{
+      ok: boolean;
+      report: LaporanPenemuan;
+      item: Barang;
+    }>(`/api/reports/${encodeURIComponent(reportId)}/receive`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    });
+    if (!res.ok || !res.data?.item) {
+      pushToast('error', 'Gagal Konfirmasi Penerimaan', res.error);
+      return { ok: false, error: res.error };
+    }
+    await refreshBootstrap();
+    pushToast(
+      'success',
+      'Barang Diterima Pos!',
+      `${res.data.item.namaBarang} resmi masuk katalog publik (${res.data.item.kodeBarang}).`
+    );
+    return { ok: true, report: res.data.report, item: res.data.item };
+  };
+
+  const rejectFoundReport = async (
+    reportId: string,
+    reason: string,
+    status: 'Ditolak' | 'Perlu Perbaikan' = 'Ditolak'
+  ): Promise<{ ok: boolean; error?: string; report?: LaporanPenemuan }> => {
+    const res = await apiRequest<{ ok: boolean; report: LaporanPenemuan }>(
+      `/api/reports/${encodeURIComponent(reportId)}/reject`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ reason, status }),
+      }
+    );
+    if (!res.ok) {
+      pushToast('error', 'Gagal Memperbarui Laporan', res.error);
+      return { ok: false, error: res.error };
+    }
+    await refreshBootstrap();
+    pushToast(
+      'info',
+      status === 'Perlu Perbaikan' ? 'Ditandai Perlu Perbaikan' : 'Penerimaan Ditolak'
+    );
+    return { ok: true, report: res.data?.report };
+  };
+
+  const moderateFoundReport = async (
+    reportId: string,
+    patch: { status?: StatusLaporanPenemuan; adminNote?: string }
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await apiRequest(`/api/reports/${encodeURIComponent(reportId)}/moderate`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      pushToast('error', 'Gagal Menyimpan Catatan', res.error);
+      return { ok: false, error: res.error };
+    }
+    await refreshBootstrap();
+    pushToast('success', 'Pengawasan Laporan Disimpan');
+    return { ok: true };
+  };
+
   const addFoundItem = async (input: NewItemInput): Promise<Barang | null> => {
     const res = await apiRequest<{ ok: boolean; item: Barang }>('/api/items', {
       method: 'POST',
@@ -970,6 +1178,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }).length;
   };
 
+  const getUnreadOfficerReportsCount = (lokasiId?: LokasiId) => {
+    const pos = lokasiId ?? currentUser?.titikPengambilanId;
+    return foundReports.filter((r) => {
+      if (pos && r.destinationLocationId !== pos) return false;
+      return !r.readByOfficer || r.status === 'Menunggu Penyerahan';
+    }).length;
+  };
+
+  const getUnreadAdminReportsCount = () =>
+    foundReports.filter((r) => !r.readByAdmin).length;
+
   const getUnreadChatCount = () => {
     if (!currentUser) {
       return conversations
@@ -982,14 +1201,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .reduce((acc, c) => acc + c.belumDibacaUser, 0);
     }
     if (currentUser.peran === 'petugas') {
-      return conversations
-        .filter(
-          (c) =>
-            !c.titikPengambilanId ||
-            !currentUser.titikPengambilanId ||
-            c.titikPengambilanId === currentUser.titikPengambilanId
-        )
-        .reduce((acc, c) => acc + c.belumDibacaPetugas, 0);
+      return 0;
     }
     return conversations.reduce((acc, c) => acc + c.belumDibacaPetugas, 0);
   };
@@ -1003,6 +1215,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         locations,
         claims,
         conversations,
+        foundReports,
         logs,
         currentUser,
         demoMode,
@@ -1021,11 +1234,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeChatId,
         userDashboardTab,
         officerDashboardTab,
+        adminDashboardTab,
         setRoute,
         setActiveClaimBarangId,
         setActiveChatId,
         setUserDashboardTab,
         setOfficerDashboardTab,
+        setAdminDashboardTab,
         clearPendingAction,
         navigateToCatalog,
         setCatalogFilters,
@@ -1046,6 +1261,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         openOrCreateGeneralConversation,
         sendChatMessage,
         markConversationRead,
+        updateConversationStatus,
+        submitFoundReport,
+        trackFoundReport,
+        markReportRead,
+        confirmReceiveReport,
+        rejectFoundReport,
+        moderateFoundReport,
         refreshStateFromStorage,
         addFoundItem,
         updateItem,
@@ -1065,6 +1287,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         getLocationById,
         getCategoryName,
         getUnreadOfficerClaimsCount,
+        getUnreadOfficerReportsCount,
+        getUnreadAdminReportsCount,
         getUnreadChatCount,
       }}
     >

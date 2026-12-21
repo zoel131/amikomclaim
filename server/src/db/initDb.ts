@@ -8,6 +8,7 @@ import {
   INITIAL_CATEGORIES,
   INITIAL_CLAIMS,
   INITIAL_CONVERSATIONS,
+  INITIAL_FOUND_REPORTS,
   INITIAL_ITEMS,
   INITIAL_LOGS,
   INITIAL_USERS,
@@ -26,9 +27,24 @@ export async function resetAndSeedDatabase(): Promise<void> {
 
   const conn = await pool.getConnection();
   try {
+    // Pastikan kolom & ENUM pada database lama ter-upgrade aman tanpa error
+    const [convStatusCol] = await conn.query<import('mysql2/promise').RowDataPacket[]>(
+      "SHOW COLUMNS FROM conversations LIKE 'status'"
+    );
+    if (convStatusCol.length === 0) {
+      await conn.query(
+        "ALTER TABLE conversations ADD COLUMN status ENUM('Terbuka', 'Selesai') NOT NULL DEFAULT 'Terbuka' AFTER titik_pengambilan_id"
+      );
+    }
+    await conn.query(
+      "ALTER TABLE activity_logs MODIFY COLUMN kategori_log ENUM('pendataan', 'laporan', 'klaim', 'penyerahan', 'moderasi', 'pengguna', 'sistem') NOT NULL"
+    );
+
     await conn.beginTransaction();
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
     await conn.query('TRUNCATE TABLE activity_logs');
+    await conn.query('TRUNCATE TABLE found_report_status_history');
+    await conn.query('TRUNCATE TABLE found_item_reports');
     await conn.query('TRUNCATE TABLE chat_messages');
     await conn.query('TRUNCATE TABLE conversations');
     await conn.query('TRUNCATE TABLE claim_status_history');
@@ -153,8 +169,8 @@ export async function resetAndSeedDatabase(): Promise<void> {
 
     for (const conv of INITIAL_CONVERSATIONS) {
       await conn.query(
-        `INSERT INTO conversations (id, barang_id, klaim_id, tipe_pengirim, guest_session_id, user_id, user_nama, topik, titik_pengambilan_id, belum_dibaca_user, belum_dibaca_petugas, diperbarui_pada)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO conversations (id, barang_id, klaim_id, tipe_pengirim, guest_session_id, user_id, user_nama, topik, titik_pengambilan_id, status, belum_dibaca_user, belum_dibaca_petugas, diperbarui_pada)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           conv.id,
           conv.barangId ?? null,
@@ -165,6 +181,7 @@ export async function resetAndSeedDatabase(): Promise<void> {
           conv.userNama,
           conv.topik,
           conv.titikPengambilanId ?? null,
+          conv.status ?? 'Terbuka',
           conv.belumDibacaUser,
           conv.belumDibacaPetugas,
           toMySqlDateTime(conv.diperbaruiPada),
@@ -184,6 +201,55 @@ export async function resetAndSeedDatabase(): Promise<void> {
             m.isi,
             toMySqlDateTime(m.waktu),
           ]
+        );
+      }
+    }
+
+    for (const rep of INITIAL_FOUND_REPORTS) {
+      await conn.query(
+        `INSERT INTO found_item_reports (
+          id, report_code, reporter_user_id, guest_session_id, reporter_name, reporter_nim,
+          reporter_phone, reporter_email, item_name, category_id, description, photo_url,
+          found_date, found_location, chronology, destination_location_id, status,
+          rejection_reason, admin_note, read_by_officer, read_by_admin, received_by,
+          received_by_name, received_at, item_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          rep.id,
+          rep.reportCode,
+          rep.reporterUserId ?? null,
+          rep.guestSessionId ?? null,
+          rep.reporterName,
+          rep.reporterNim ?? null,
+          rep.reporterPhone,
+          rep.reporterEmail ?? null,
+          rep.itemName,
+          rep.categoryId,
+          rep.description,
+          rep.photoUrl,
+          rep.foundDate,
+          rep.foundLocation,
+          rep.chronology ?? null,
+          rep.destinationLocationId,
+          rep.status,
+          rep.rejectionReason ?? null,
+          rep.adminNote ?? null,
+          rep.readByOfficer ? 1 : 0,
+          rep.readByAdmin ? 1 : 0,
+          rep.receivedBy ?? null,
+          rep.receivedByName ?? null,
+          rep.receivedAt ? toMySqlDateTime(rep.receivedAt) : null,
+          rep.itemId ?? null,
+          toMySqlDateTime(rep.createdAt),
+          toMySqlDateTime(rep.updatedAt),
+        ]
+      );
+
+      for (const h of rep.riwayatStatus) {
+        await conn.query(
+          `INSERT INTO found_report_status_history (report_id, status, waktu, oleh_nama, catatan)
+           VALUES (?, ?, ?, ?, ?)`,
+          [rep.id, h.status, toMySqlDateTime(h.waktu), h.olehNama, h.catatan ?? null]
         );
       }
     }

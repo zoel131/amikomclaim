@@ -8,9 +8,11 @@ import {
   Edit3,
   Eye,
   EyeOff,
+  FilePlus2,
   KeyRound,
   Lock,
   MapPin,
+  MessageSquare,
   Package,
   Plus,
   Search,
@@ -21,26 +23,26 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
-import { Barang, LokasiId, Role, StatusBarang, User } from '../../types';
+import { AdminTab, useApp } from '../../context/AppContext';
+import {
+  Barang,
+  LaporanPenemuan,
+  LokasiId,
+  Role,
+  StatusBarang,
+  StatusLaporanPenemuan,
+  User,
+} from '../../types';
 import {
   formatTanggalIndonesia,
   formatTanggalWaktuIndonesia,
 } from '../../utils/validators';
-import { StatusBadge } from '../../components/common/StatusBadge';
+import { ReportStatusBadge, StatusBadge } from '../../components/common/StatusBadge';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ItemDetailModal } from '../../components/common/ItemDetailModal';
 import { ArchiveDetailModal } from '../../components/common/ArchiveDetailModal';
-
-type AdminTab =
-  | 'statistik'
-  | 'barang'
-  | 'arsip'
-  | 'pengguna'
-  | 'kategori'
-  | 'lokasi'
-  | 'aktivitas';
+import { ChatPanel } from '../../components/chat/ChatPanel';
 
 const PAGE_SIZE = 5;
 
@@ -50,7 +52,11 @@ export const AdminDashboardPage: React.FC = () => {
     categories,
     users,
     locations,
+    claims,
+    foundReports,
     logs,
+    adminDashboardTab: tab,
+    setAdminDashboardTab: setTab,
     pushToast,
     updateItemStatus,
     deleteItem,
@@ -63,11 +69,19 @@ export const AdminDashboardPage: React.FC = () => {
     toggleUserActive,
     resetUserPassword,
     updateLocationDetails,
+    markReportRead,
+    moderateFoundReport,
     getLocationById,
     getCategoryName,
+    getUnreadChatCount,
+    getUnreadAdminReportsCount,
   } = useApp();
 
-  const [tab, setTab] = useState<AdminTab>('statistik');
+  // State Pengawasan Laporan Penemuan
+  const [repPosFilter, setRepPosFilter] = useState<'semua' | LokasiId>('semua');
+  const [repStatusFilter, setRepStatusFilter] = useState<'semua' | StatusLaporanPenemuan>('semua');
+  const [selectedAdminReportId, setSelectedAdminReportId] = useState<string | null>(null);
+  const [adminReportNote, setAdminReportNote] = useState('');
 
   // Filter & Pagination: Data Barang
   const [itemQuery, setItemQuery] = useState('');
@@ -130,6 +144,22 @@ export const AdminDashboardPage: React.FC = () => {
   const barangTersedia = items.filter((i) => i.status === 'Tersimpan').length;
   const barangDiambil = items.filter((i) => i.status === 'Sudah Diambil').length;
   const totalPetugas = users.filter((u) => u.peran === 'petugas').length;
+  const totalKlaim = claims.length;
+  const totalLaporan = foundReports.length;
+  const unreadChatCount = getUnreadChatCount();
+  const unreadAdminReportsCount = getUnreadAdminReportsCount();
+
+  const filteredAdminReports = useMemo(() => {
+    return foundReports
+      .filter((r) => repPosFilter === 'semua' || r.destinationLocationId === repPosFilter)
+      .filter((r) => repStatusFilter === 'semua' || r.status === repStatusFilter)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }, [foundReports, repPosFilter, repStatusFilter]);
+
+  const activeAdminReport: LaporanPenemuan | null =
+    filteredAdminReports.find((r) => r.id === selectedAdminReportId) ??
+    filteredAdminReports[0] ??
+    null;
 
   // Filtered Lists
   const filteredItems = useMemo(() => {
@@ -313,6 +343,18 @@ export const AdminDashboardPage: React.FC = () => {
                 icon: <BarChart3 className="h-4 w-4" />,
               },
               {
+                id: 'laporan' as AdminTab,
+                label: `Laporan Penemuan (${totalLaporan})`,
+                icon: <FilePlus2 className="h-4 w-4" />,
+                badge: unreadAdminReportsCount,
+              },
+              {
+                id: 'chat' as AdminTab,
+                label: 'Chat Administrator',
+                icon: <MessageSquare className="h-4 w-4" />,
+                badge: unreadChatCount,
+              },
+              {
                 id: 'barang' as AdminTab,
                 label: `Data Barang (${totalBarang})`,
                 icon: <Package className="h-4 w-4" />,
@@ -349,14 +391,25 @@ export const AdminDashboardPage: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition ${
+                  className={`flex shrink-0 items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition ${
                     active
                       ? 'bg-violet-700 text-white shadow-xs'
                       : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  {item.icon}
-                  <span>{item.label}</span>
+                  <span className="flex items-center gap-2.5">
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+                        active ? 'bg-amber-400 text-slate-950' : 'bg-rose-600 text-white'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -400,6 +453,47 @@ export const AdminDashboardPage: React.FC = () => {
                     {totalPetugas}
                   </p>
                 </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                  <p className="text-xs font-bold text-slate-500 uppercase">
+                    Total Pengajuan Klaim
+                  </p>
+                  <p className="mt-2 text-3xl font-extrabold text-slate-900">
+                    {totalKlaim}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTab('laporan')}
+                  className="rounded-2xl border border-violet-200 bg-white p-5 text-left shadow-2xs transition hover:border-violet-400"
+                >
+                  <p className="text-xs font-bold text-violet-800 uppercase">
+                    Laporan Penemuan Masuk
+                  </p>
+                  <p className="mt-2 text-3xl font-extrabold text-violet-900">
+                    {totalLaporan}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {unreadAdminReportsCount} laporan belum ditinjau pusat
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('chat')}
+                  className="rounded-2xl border border-rose-200 bg-rose-50/50 p-5 text-left shadow-2xs transition hover:border-rose-400"
+                >
+                  <p className="text-xs font-bold text-rose-800 uppercase">
+                    Chat Belum Dibalas
+                  </p>
+                  <p className="mt-2 text-3xl font-extrabold text-rose-900">
+                    {unreadChatCount}
+                  </p>
+                  <p className="mt-0.5 text-xs text-rose-700">
+                    Klik untuk membuka Inbox Administrator
+                  </p>
+                </button>
               </div>
 
               <div className="grid gap-6 md:grid-cols-2">
@@ -469,6 +563,206 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             </>
           )}
+
+          {/* TAB: PENGAWASAN LAPORAN PENEMUAN (UC-13) */}
+          {tab === 'laporan' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Monitoring Laporan Penemuan (Seluruh Pos)
+                  </h2>
+                  <p className="text-xs text-slate-600">
+                    Administrator memantau laporan di seluruh Pos tanpa melakukan ACC fisik.
+                    Konfirmasi penerimaan fisik tetap dilakukan oleh Petugas Pos tujuan.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    value={repPosFilter}
+                    onChange={(e) => setRepPosFilter(e.target.value as 'semua' | LokasiId)}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700"
+                  >
+                    <option value="semua">Semua Pos</option>
+                    {locations.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.nama}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={repStatusFilter}
+                    onChange={(e) =>
+                      setRepStatusFilter(
+                        e.target.value as 'semua' | StatusLaporanPenemuan
+                      )
+                    }
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700"
+                  >
+                    <option value="semua">Semua Status</option>
+                    <option value="Menunggu Penyerahan">Menunggu Penyerahan</option>
+                    <option value="Barang Diterima Pos">Barang Diterima Pos</option>
+                    <option value="Perlu Perbaikan">Perlu Perbaikan</option>
+                    <option value="Ditolak">Ditolak</option>
+                    <option value="Selesai">Selesai</option>
+                  </select>
+                </div>
+              </div>
+
+              {filteredAdminReports.length === 0 ? (
+                <EmptyState
+                  title="Tidak Ada Laporan Penemuan"
+                  description="Belum ada laporan yang sesuai dengan filter Pos atau status saat ini."
+                />
+              ) : (
+                <div className="grid gap-5 lg:grid-cols-12">
+                  <div className="space-y-2.5 lg:col-span-5">
+                    {filteredAdminReports.map((rep) => {
+                      const active = activeAdminReport?.id === rep.id;
+                      const pos = getLocationById(rep.destinationLocationId);
+                      return (
+                        <button
+                          key={rep.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedAdminReportId(rep.id);
+                            setAdminReportNote(rep.adminNote ?? '');
+                            if (!rep.readByAdmin) void markReportRead(rep.id);
+                          }}
+                          className={`w-full rounded-2xl border p-3.5 text-left transition ${
+                            active
+                              ? 'border-violet-600 bg-violet-50/70'
+                              : 'border-slate-200 bg-white hover:border-violet-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-xs font-extrabold text-violet-800">
+                              {rep.reportCode}
+                            </span>
+                            {!rep.readByAdmin && (
+                              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                Baru
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-sm font-bold text-slate-900">
+                            {rep.itemName}
+                          </p>
+                          <p className="text-[11px] text-slate-600">
+                            {rep.reporterName} • Tujuan: <strong>{pos.nama}</strong>
+                          </p>
+                          <div className="mt-2">
+                            <ReportStatusBadge status={rep.status} />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="lg:col-span-7">
+                    {activeAdminReport && (
+                      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-xs font-extrabold text-violet-700">
+                                {activeAdminReport.reportCode}
+                              </span>
+                              <ReportStatusBadge status={activeAdminReport.status} />
+                            </div>
+                            <h3 className="mt-1 text-lg font-extrabold text-slate-900">
+                              {activeAdminReport.itemName}
+                            </h3>
+                            <p className="text-xs text-slate-500">
+                              Pos Tujuan:{' '}
+                              <strong>
+                                {getLocationById(activeAdminReport.destinationLocationId).nama}
+                              </strong>{' '}
+                              • {formatTanggalWaktuIndonesia(activeAdminReport.createdAt)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <img
+                            src={activeAdminReport.photoUrl}
+                            alt={activeAdminReport.itemName}
+                            className="h-40 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain p-1"
+                          />
+                          <div className="space-y-1.5 rounded-xl bg-slate-50 p-3.5 text-xs">
+                            <p className="font-extrabold text-slate-900">
+                              {activeAdminReport.reporterName}
+                            </p>
+                            {activeAdminReport.reporterNim && (
+                              <p>NIM: {activeAdminReport.reporterNim}</p>
+                            )}
+                            <p>Kontak: {activeAdminReport.reporterPhone}</p>
+                            {activeAdminReport.reporterEmail && (
+                              <p>Email: {activeAdminReport.reporterEmail}</p>
+                            )}
+                            <p className="pt-1 text-slate-500">
+                              Ditemukan {formatTanggalIndonesia(activeAdminReport.foundDate)} di{' '}
+                              {activeAdminReport.foundLocation}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="text-xs">
+                          <p className="font-bold text-slate-700 uppercase">Deskripsi</p>
+                          <p className="mt-1 rounded-xl bg-slate-50 p-3 text-slate-700">
+                            {activeAdminReport.description}
+                          </p>
+                        </div>
+
+                        <div className="space-y-2 rounded-2xl border border-violet-200 bg-violet-50/50 p-4 text-xs">
+                          <label className="block font-bold text-slate-800">
+                            Catatan Pengawasan / Tindak Lanjut Pusat
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={adminReportNote}
+                            onChange={(e) => setAdminReportNote(e.target.value)}
+                            placeholder="Tambahkan catatan monitoring untuk laporan ini..."
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:border-violet-600 focus:outline-none"
+                          />
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void moderateFoundReport(activeAdminReport.id, {
+                                  adminNote: adminReportNote.trim(),
+                                })
+                              }
+                              className="rounded-xl bg-violet-700 px-3.5 py-2 font-bold text-white hover:bg-violet-800"
+                            >
+                              Simpan Catatan
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void moderateFoundReport(activeAdminReport.id, {
+                                  status: 'Perlu Perbaikan',
+                                  adminNote:
+                                    adminReportNote.trim() ||
+                                    'Ditandai perlu perbaikan oleh Administrator.',
+                                })
+                              }
+                              className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 font-bold text-sky-900 hover:bg-sky-100"
+                            >
+                              Tandai Perlu Perbaikan
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB: CHAT ADMINISTRATOR (UC-14) */}
+          {tab === 'chat' && <ChatPanel mode="admin" />}
 
           {/* TAB 2: DATA BARANG (MODERASI) */}
           {tab === 'barang' && (

@@ -7,6 +7,7 @@ import { GlobalChatWidget } from './components/chat/GlobalChatWidget';
 import { HomePage } from './pages/student/HomePage';
 import { CatalogPage } from './pages/student/CatalogPage';
 import { ClaimedArchivePage } from './pages/student/ClaimedArchivePage';
+import { ReportFoundItemPage } from './pages/student/ReportFoundItemPage';
 import { UserDashboardPage } from './pages/user/UserDashboardPage';
 import { OfficerDashboardPage } from './pages/officer/OfficerDashboardPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
@@ -21,6 +22,7 @@ const AppShell: React.FC = () => {
 
   const renderPage = () => {
     if (route === 'katalog') return <CatalogPage />;
+    if (route === 'lapor-penemuan') return <ReportFoundItemPage />;
     if (route === 'sudah-diambil') return <ClaimedArchivePage />;
     if (route === 'auth') return <AuthPage />;
     if (route === 'lengkapi-profil') {
@@ -83,6 +85,13 @@ const AppShell: React.FC = () => {
               className="hover:text-violet-700"
             >
               Daftar Barang Temuan
+            </button>
+            <button
+              type="button"
+              onClick={() => setRoute('lapor-penemuan')}
+              className="hover:text-violet-700"
+            >
+              Laporkan Penemuan
             </button>
             <button
               type="button"

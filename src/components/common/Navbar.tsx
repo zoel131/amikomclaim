@@ -3,6 +3,7 @@ import {
   Archive,
   Bell,
   ClipboardCheck,
+  FilePlus2,
   Home,
   LayoutDashboard,
   LogIn,
@@ -30,13 +31,20 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
     route,
     claims,
     items,
+    foundReports,
+    conversations,
     setRoute,
+    setOfficerDashboardTab,
+    setAdminDashboardTab,
     switchDemoRole,
     logout,
     resetDemoData,
     getUnreadOfficerClaimsCount,
+    getUnreadOfficerReportsCount,
+    getUnreadAdminReportsCount,
     getUnreadChatCount,
     markClaimReadByOfficer,
+    markReportRead,
   } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -45,6 +53,23 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
   const unreadChatCount = getUnreadChatCount();
   const unreadOfficerClaimsCount =
     currentUser?.peran === 'petugas' ? getUnreadOfficerClaimsCount() : 0;
+  const unreadOfficerReportsCount =
+    currentUser?.peran === 'petugas' ? getUnreadOfficerReportsCount() : 0;
+  const unreadAdminReportsCount =
+    currentUser?.peran === 'admin' ? getUnreadAdminReportsCount() : 0;
+  const totalOfficerNotifs = unreadOfficerClaimsCount + unreadOfficerReportsCount;
+  const totalAdminNotifs = unreadChatCount + unreadAdminReportsCount;
+
+  const officerPosReports =
+    currentUser?.peran === 'petugas'
+      ? foundReports
+          .filter(
+            (r) =>
+              !currentUser.titikPengambilanId ||
+              r.destinationLocationId === currentUser.titikPengambilanId
+          )
+          .slice(0, 4)
+      : [];
 
   const officerPosClaims =
     currentUser?.peran === 'petugas'
@@ -57,14 +82,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
                 item.titikPengambilanId === currentUser.titikPengambilanId)
             );
           })
-          .slice(0, 6)
+          .slice(0, 4)
       : [];
 
   const navItems: { id: PageRoute; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: 'beranda', label: 'Beranda', icon: <Home className="h-4 w-4" /> },
     {
       id: 'katalog',
-      label: 'Daftar Barang Temuan',
+      label: 'Katalog Barang',
       icon: <PackageSearch className="h-4 w-4" />,
     },
     {
@@ -73,6 +98,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
       icon: <Archive className="h-4 w-4" />,
     },
   ];
+
+  if (!currentUser || currentUser.peran === 'mahasiswa') {
+    navItems.splice(2, 0, {
+      id: 'lapor-penemuan',
+      label: 'Laporkan Penemuan',
+      icon: <FilePlus2 className="h-4 w-4" />,
+    });
+  }
 
   if (currentUser?.peran === 'mahasiswa') {
     navItems.push({
@@ -88,7 +121,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
       id: 'petugas',
       label: 'Dashboard Petugas Pos',
       icon: <ClipboardCheck className="h-4 w-4" />,
-      badge: unreadOfficerClaimsCount + unreadChatCount,
+      badge: totalOfficerNotifs,
     });
   }
 
@@ -97,6 +130,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
       id: 'admin',
       label: 'Dashboard Admin',
       icon: <ShieldCheck className="h-4 w-4" />,
+      badge: totalAdminNotifs,
     });
   }
 
@@ -237,76 +271,190 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
             })}
           </nav>
 
-          {/* Status Akun + Notifikasi Petugas + Login */}
+          {/* Status Akun + Notifikasi Petugas/Admin + Login */}
           <div className="hidden items-center gap-2.5 lg:flex">
-            {currentUser?.peran === 'petugas' && (
+            {(currentUser?.peran === 'petugas' || currentUser?.peran === 'admin') && (
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setNotifOpen((v) => !v)}
                   className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-violet-50 hover:text-violet-800"
-                  aria-label="Notifikasi klaim baru"
+                  aria-label="Notifikasi sistem"
                 >
                   <Bell className="h-5 w-5" />
-                  {unreadOfficerClaimsCount > 0 && (
+                  {(currentUser.peran === 'petugas'
+                    ? totalOfficerNotifs
+                    : totalAdminNotifs) > 0 && (
                     <span className="absolute -top-1 -right-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-extrabold text-white ring-2 ring-white">
-                      {unreadOfficerClaimsCount}
+                      {currentUser.peran === 'petugas'
+                        ? totalOfficerNotifs
+                        : totalAdminNotifs}
                     </span>
                   )}
                 </button>
 
-                {notifOpen && (
+                {notifOpen && currentUser.peran === 'petugas' && (
                   <div className="absolute right-0 z-50 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
                     <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                       <span className="text-xs font-extrabold text-slate-900">
-                        Notifikasi Klaim Pos Anda
+                        Notifikasi Pos Anda
                       </span>
                       <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
-                        {unreadOfficerClaimsCount} belum dibaca
+                        {totalOfficerNotifs} perhatian
                       </span>
                     </div>
-                    <div className="mt-2 max-h-72 space-y-1.5 overflow-y-auto">
-                      {officerPosClaims.length === 0 ? (
-                        <p className="py-4 text-center text-xs text-slate-500">
-                          Belum ada pengajuan klaim di pos ini.
-                        </p>
-                      ) : (
-                        officerPosClaims.map((klm) => {
-                          const barang = items.find((i) => i.id === klm.barangId);
-                          return (
-                            <button
-                              key={klm.id}
-                              type="button"
-                              onClick={() => handleOpenNotifClaim(klm.id)}
-                              className={`w-full rounded-xl border p-2.5 text-left transition ${
-                                klm.dibacaPetugas
-                                  ? 'border-slate-100 bg-white hover:bg-slate-50'
-                                  : 'border-amber-200 bg-amber-50/70 hover:bg-amber-50'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-[11px] font-extrabold text-violet-800">
-                                  {klm.kodeKlaim}
-                                </span>
-                                {!klm.dibacaPetugas && (
-                                  <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                                    Baru
+                    <div className="mt-2 max-h-80 space-y-2 overflow-y-auto">
+                      {officerPosReports.length > 0 && (
+                        <div>
+                          <p className="mb-1 text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
+                            Laporan Penemuan Masuk
+                          </p>
+                          <div className="space-y-1.5">
+                            {officerPosReports.map((rep) => (
+                              <button
+                                key={rep.id}
+                                type="button"
+                                onClick={() => {
+                                  void markReportRead(rep.id);
+                                  setNotifOpen(false);
+                                  setOfficerDashboardTab('verifikasi-penerimaan');
+                                  setRoute('petugas');
+                                }}
+                                className={`w-full rounded-xl border p-2 text-left transition ${
+                                  rep.readByOfficer
+                                    ? 'border-slate-100 bg-white hover:bg-slate-50'
+                                    : 'border-violet-200 bg-violet-50/70 hover:bg-violet-50'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-extrabold text-violet-800">
+                                    {rep.reportCode}
                                   </span>
-                                )}
-                              </div>
-                              <p className="mt-0.5 truncate text-xs font-bold text-slate-900">
-                                {barang?.namaBarang ?? 'Barang Temuan'}
-                              </p>
-                              <p className="text-[11px] text-slate-600">
-                                Pengklaim: {klm.namaPengklaim}
-                              </p>
-                              <p className="mt-0.5 text-[10px] text-slate-400">
-                                {formatTanggalWaktuIndonesia(klm.dibuatPada)}
-                              </p>
-                            </button>
-                          );
-                        })
+                                  <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
+                                    {rep.status}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 truncate text-xs font-bold text-slate-900">
+                                  {rep.itemName}
+                                </p>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       )}
+
+                      <div>
+                        <p className="mb-1 text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
+                          Klaim Barang Masuk
+                        </p>
+                        {officerPosClaims.length === 0 ? (
+                          <p className="py-2 text-center text-xs text-slate-500">
+                            Belum ada pengajuan klaim di pos ini.
+                          </p>
+                        ) : (
+                          <div className="space-y-1.5">
+                            {officerPosClaims.map((klm) => {
+                              const barang = items.find((i) => i.id === klm.barangId);
+                              return (
+                                <button
+                                  key={klm.id}
+                                  type="button"
+                                  onClick={() => handleOpenNotifClaim(klm.id)}
+                                  className={`w-full rounded-xl border p-2 text-left transition ${
+                                    klm.dibacaPetugas
+                                      ? 'border-slate-100 bg-white hover:bg-slate-50'
+                                      : 'border-amber-200 bg-amber-50/70 hover:bg-amber-50'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[11px] font-extrabold text-violet-800">
+                                      {klm.kodeKlaim}
+                                    </span>
+                                    {!klm.dibacaPetugas && (
+                                      <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                        Baru
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="mt-0.5 truncate text-xs font-bold text-slate-900">
+                                    {barang?.namaBarang ?? 'Barang Temuan'}
+                                  </p>
+                                  <p className="text-[10px] text-slate-500">
+                                    {formatTanggalWaktuIndonesia(klm.dibuatPada)}
+                                  </p>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {notifOpen && currentUser.peran === 'admin' && (
+                  <div className="absolute right-0 z-50 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                      <span className="text-xs font-extrabold text-slate-900">
+                        Notifikasi Administrator
+                      </span>
+                      <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+                        {totalAdminNotifs} baru
+                      </span>
+                    </div>
+                    <div className="mt-2 space-y-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNotifOpen(false);
+                          setAdminDashboardTab('chat');
+                          setRoute('admin');
+                        }}
+                        className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left hover:border-violet-300"
+                      >
+                        <span className="font-bold text-slate-900">
+                          Pesan Chat Belum Dibaca
+                        </span>
+                        <span className="rounded-full bg-violet-700 px-2 py-0.5 text-[11px] font-extrabold text-white">
+                          {unreadChatCount}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNotifOpen(false);
+                          setAdminDashboardTab('laporan');
+                          setRoute('admin');
+                        }}
+                        className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left hover:border-violet-300"
+                      >
+                        <span className="font-bold text-slate-900">
+                          Laporan Penemuan Baru
+                        </span>
+                        <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-extrabold text-slate-950">
+                          {unreadAdminReportsCount}
+                        </span>
+                      </button>
+                      <div className="max-h-40 space-y-1 overflow-y-auto pt-1">
+                        {conversations
+                          .filter((c) => c.belumDibacaPetugas > 0)
+                          .slice(0, 3)
+                          .map((c) => (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => {
+                                setNotifOpen(false);
+                                setAdminDashboardTab('chat');
+                                setRoute('admin');
+                              }}
+                              className="w-full rounded-lg border border-violet-100 bg-violet-50/70 px-2.5 py-1.5 text-left text-[11px]"
+                            >
+                              <p className="font-bold text-violet-900">{c.userNama}</p>
+                              <p className="truncate text-slate-600">{c.topik}</p>
+                            </button>
+                          ))}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -370,12 +518,27 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
                 type="button"
                 onClick={() => handleNavigate('petugas')}
                 className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-700"
-                aria-label="Buka notifikasi klaim"
+                aria-label="Buka notifikasi pos"
               >
                 <Bell className="h-4 w-4" />
-                {unreadOfficerClaimsCount > 0 && (
+                {totalOfficerNotifs > 0 && (
                   <span className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
-                    {unreadOfficerClaimsCount}
+                    {totalOfficerNotifs}
+                  </span>
+                )}
+              </button>
+            )}
+            {currentUser?.peran === 'admin' && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('admin')}
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-700"
+                aria-label="Buka notifikasi admin"
+              >
+                <Bell className="h-4 w-4" />
+                {totalAdminNotifs > 0 && (
+                  <span className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                    {totalAdminNotifs}
                   </span>
                 )}
               </button>

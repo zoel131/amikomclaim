@@ -10,6 +10,7 @@ import bootstrapRoutes from './routes/bootstrap.routes.js';
 import itemsRoutes from './routes/items.routes.js';
 import claimsRoutes from './routes/claims.routes.js';
 import chatsRoutes from './routes/chats.routes.js';
+import reportsRoutes from './routes/reports.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 
 const app = express();
@@ -41,6 +42,7 @@ app.use('/api/bootstrap', bootstrapRoutes);
 app.use('/api/items', itemsRoutes);
 app.use('/api/claims', claimsRoutes);
 app.use('/api/chats', chatsRoutes);
+app.use('/api/reports', reportsRoutes);
 app.use('/api', adminRoutes);
 
 app.listen(env.port, () => {

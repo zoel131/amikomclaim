@@ -36,7 +36,24 @@ Dari root folder `C:\Users\Asus\.gemini\antigravity\scratch\amikomclaim`:
 ```bash
 npm run db:init
 ```
-Perintah ini otomatis membuat database `amikomclaim`, 10 tabel relasional (`locations`, `categories`, `users`, `items`, `handovers`, `claims`, `claim_status_history`, `conversations`, `chat_messages`, `activity_logs`), serta mengisi data contoh (dengan password yang di-hash `bcryptjs`).
+Perintah ini otomatis membuat database `amikomclaim`, **12 tabel relasional** (`locations`, `categories`, `users`, `items`, `handovers`, `claims`, `claim_status_history`, `conversations`, `chat_messages`, `found_item_reports`, `found_report_status_history`, `activity_logs`), serta mengisi data contoh (dengan password yang di-hash `bcryptjs`).
+
+### Endpoint Baru & Revisi v2.0
+- **Laporan Penemuan Barang (`/api/reports`):**
+  - `GET /api/reports` — daftar laporan ter-scope berdasarkan role/sesi tamu
+  - `GET /api/reports/stats` — statistik laporan (Admin semua Pos, Petugas posnya saja)
+  - `POST /api/reports/track` — pelacakan publik aman (`reportCode` + `contact`)
+  - `GET /api/reports/:id` — detail laporan
+  - `POST /api/reports` — kirim laporan (Tamu & User login, anti-duplikasi cepat)
+  - `PATCH /api/reports/:id/read` — tandai dibaca (Petugas Pos tujuan / Admin)
+  - `POST /api/reports/:id/receive` — **UC-15 Verifikasi Penerimaan Barang** (khusus Petugas Pos tujuan, otomatis membuat barang resmi di `items` dengan kunci `item_id UNIQUE` anti-duplikat)
+  - `POST /api/reports/:id/reject` — tolak / tandai `Perlu Perbaikan` (wajib alasan)
+  - `PATCH /api/reports/:id/moderate` — pengawasan pusat Administrator (tanpa ACC fisik)
+- **Chat Administrator (`/api/chats`):**
+  - `GET /api/chats`, `GET /api/chats/:id`, `POST /api/chats`, `POST /api/chats/:id/messages`, `PATCH /api/chats/:id/read`, `PATCH /api/chats/:id/status` (Admin menandai `Selesai`/`Terbuka`).
+  - **Aturan RBAC:** seluruh endpoint `/api/chats*` **menolak role `petugas` (`403 Forbidden`)**; hanya Pengunjung (sesi sendiri), User (akun sendiri), dan Administrator yang dapat mengakses.
+- **Catatan Deployment Vercel:**
+  - Frontend React + Vite di-deploy melalui Vercel (branch `main`). Untuk menghubungkan frontend Vercel ke backend Express + MySQL, deploy folder `server/` ke layanan Node.js/VPS dengan database MySQL cloud dan arahkan proxy/base URL API serta isi `GOOGLE_CLIENT_ID`, `JWT_SECRET`, dan `DB_*` melalui environment variables (jangan menyimpan kredensial di frontend).
 
 ---
 

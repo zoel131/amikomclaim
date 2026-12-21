@@ -3,12 +3,14 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCheck,
+  CheckCircle2,
   Info,
   Loader2,
   MapPin,
   MessageSquare,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
   UserCheck,
@@ -20,20 +22,20 @@ import { formatTanggalWaktuIndonesia } from '../../utils/validators';
 import { EmptyState } from '../common/EmptyState';
 
 interface ChatPanelProps {
-  mode: 'user' | 'petugas';
+  mode: 'user' | 'admin';
 }
 
 const GENERAL_TOPICS = [
   'Pertanyaan Umum',
-  'Barang Hilang / Temuan',
-  'Lokasi 4 Pos Resmi',
-  'Proses Klaim & Penyerahan',
+  'Laporan Penemuan Barang',
+  'Klaim Barang',
+  'Kendala Sistem',
 ];
 
 function isConversationAnswered(conv: Percakapan): boolean {
   if (conv.pesan.length === 0) return false;
   const lastMsg = conv.pesan[conv.pesan.length - 1];
-  return lastMsg.pengirimPeran === 'petugas' || lastMsg.pengirimPeran === 'admin';
+  return lastMsg.pengirimPeran === 'admin';
 }
 
 export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
@@ -46,6 +48,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
     openOrCreateGeneralConversation,
     sendChatMessage,
     markConversationRead,
+    updateConversationStatus,
     refreshStateFromStorage,
     getLocationById,
   } = useApp();
@@ -55,7 +58,10 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
   const [sendError, setSendError] = useState('');
   const [justSent, setJustSent] = useState(false);
   const [mobileShowThread, setMobileShowThread] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<'semua' | 'belum-dibalas' | 'sudah-dibalas'>('semua');
+  const [statusFilter, setStatusFilter] = useState<
+    'semua' | 'belum-dibalas' | 'sudah-dibalas' | 'selesai'
+  >('semua');
+  const [categoryFilter, setCategoryFilter] = useState<string>('semua');
   const [searchQuery, setSearchQuery] = useState('');
   const [newTopic, setNewTopic] = useState(GENERAL_TOPICS[0]);
   const [newPos, setNewPos] = useState<'' | LokasiId>('');
@@ -69,19 +75,17 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
         ? conversations.filter(
             (c) => c.tipePengirim === 'user' && c.userId === currentUser.id
           )
-        : conversations.filter(
-            (c) =>
-              !c.titikPengambilanId ||
-              !currentUser.titikPengambilanId ||
-              c.titikPengambilanId === currentUser.titikPengambilanId
-          );
+        : conversations;
 
     const q = searchQuery.trim().toLowerCase();
     const filtered = baseList.filter((c) => {
-      if (mode === 'petugas') {
+      if (mode === 'admin') {
         const answered = isConversationAnswered(c);
-        if (statusFilter === 'belum-dibalas' && answered) return false;
-        if (statusFilter === 'sudah-dibalas' && !answered) return false;
+        const closed = c.status === 'Selesai';
+        if (statusFilter === 'belum-dibalas' && (answered || closed)) return false;
+        if (statusFilter === 'sudah-dibalas' && (!answered || closed)) return false;
+        if (statusFilter === 'selesai' && !closed) return false;
+        if (categoryFilter !== 'semua' && c.topik !== categoryFilter) return false;
       }
       if (!q) return true;
       return (
@@ -92,7 +96,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
     });
 
     return [...filtered].sort((a, b) => b.diperbaruiPada.localeCompare(a.diperbaruiPada));
-  }, [conversations, currentUser, mode, statusFilter, searchQuery]);
+  }, [conversations, currentUser, mode, statusFilter, categoryFilter, searchQuery]);
 
   const selectedConv =
     visibleConversations.find((c) => c.id === activeChatId) ??
@@ -157,9 +161,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
         <div className="flex items-start gap-2">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-violet-700" />
           <span>
-            {mode === 'petugas'
-              ? 'Kelola pertanyaan umum dari Pengunjung Publik maupun User terdaftar (tersimpan di database MySQL).'
-              : 'Chat umum untuk bertanya ke Petugas seputar barang hilang/temuan, lokasi 4 pos resmi, atau proses klaim. Pesan tersimpan di MySQL; klik Segarkan untuk cek balasan.'}
+            {mode === 'admin'
+              ? 'Inbox Chat Administrator — kelola dan balas seluruh percakapan Pengunjung Publik maupun User terdaftar (Petugas Pos tidak memiliki akses chat).'
+              : 'Chat langsung dengan Administrator seputar layanan, laporan penemuan barang, klaim, atau kendala sistem. Klik Segarkan untuk cek balasan terbaru.'}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -243,14 +247,15 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
         </form>
       )}
 
-      {/* Filter & Pencarian untuk Petugas */}
-      {mode === 'petugas' && (
+      {/* Filter & Pencarian untuk Administrator */}
+      {mode === 'admin' && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3">
           <div className="flex flex-wrap gap-1.5">
             {[
               { id: 'semua' as const, label: 'Semua' },
-              { id: 'belum-dibalas' as const, label: 'Baru / Belum Dibalas' },
+              { id: 'belum-dibalas' as const, label: 'Belum Dibalas' },
               { id: 'sudah-dibalas' as const, label: 'Sudah Dibalas' },
+              { id: 'selesai' as const, label: 'Selesai' },
             ].map((f) => (
               <button
                 key={f.id}
@@ -267,15 +272,30 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
             ))}
           </div>
 
-          <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama pengirim atau topik..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs focus:border-violet-600 focus:bg-white focus:outline-none"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:border-violet-600 focus:outline-none"
+            >
+              <option value="semua">Semua Kategori</option>
+              {GENERAL_TOPICS.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+
+            <div className="relative min-w-[180px] flex-1 sm:max-w-xs">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari pengirim / topik..."
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs focus:border-violet-600 focus:bg-white focus:outline-none"
+              />
+            </div>
           </div>
         </div>
       )}
@@ -285,7 +305,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
           title="Belum Ada Percakapan"
           description={
             mode === 'user'
-              ? 'Klik tombol "Chat Umum Baru" di atas atau tombol Chat Umum di pojok kanan bawah untuk memulai percakapan dengan Petugas.'
+              ? 'Klik tombol "Chat Baru" di atas atau tombol Chat Admin di pojok kanan bawah untuk menghubungi Administrator.'
               : 'Belum ada pesan masuk dari Pengunjung Publik maupun User pada filter ini.'
           }
         />
@@ -299,9 +319,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
           >
             <div className="border-b border-slate-100 px-4 py-3">
               <h3 className="text-xs font-extrabold tracking-wider text-slate-500 uppercase">
-                {mode === 'petugas'
-                  ? `Pesan Pengunjung & User (${visibleConversations.length})`
-                  : `Riwayat Chat Umum (${visibleConversations.length})`}
+                {mode === 'admin'
+                  ? `Inbox Percakapan (${visibleConversations.length})`
+                  : `Riwayat Chat Administrator (${visibleConversations.length})`}
               </h3>
             </div>
             <div className="max-h-[440px] divide-y divide-slate-100 overflow-y-auto">
@@ -337,7 +357,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <p className="truncate text-xs font-extrabold text-slate-900">
-                          {mode === 'user' ? getPosLabel(conv.titikPengambilanId) : conv.userNama}
+                          {mode === 'user' ? 'Administrator' : conv.userNama}
                         </p>
                         {unread > 0 && (
                           <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-extrabold text-white">
@@ -356,15 +376,21 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
                         >
                           {conv.tipePengirim === 'tamu' ? 'Pengunjung Publik' : 'User Login'}
                         </span>
-                        {mode === 'petugas' && (
+                        {mode === 'admin' && (
                           <span
                             className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                              answered
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-rose-50 text-rose-700'
+                              conv.status === 'Selesai'
+                                ? 'bg-slate-200 text-slate-700'
+                                : answered
+                                  ? 'bg-emerald-50 text-emerald-700'
+                                  : 'bg-rose-50 text-rose-700'
                             }`}
                           >
-                            {answered ? 'Sudah Dibalas' : 'Belum Dibalas'}
+                            {conv.status === 'Selesai'
+                              ? 'Selesai'
+                              : answered
+                                ? 'Sudah Dibalas'
+                                : 'Belum Dibalas'}
                           </span>
                         )}
                       </div>
@@ -404,7 +430,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate text-sm font-extrabold text-slate-900">
                           {mode === 'user'
-                            ? getPosLabel(selectedConv.titikPengambilanId)
+                            ? 'Administrator AmikomClaim'
                             : selectedConv.userNama}
                         </p>
                         <span
@@ -430,6 +456,34 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
                       </div>
                     </div>
                   </div>
+                  {mode === 'admin' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void updateConversationStatus(
+                          selectedConv.id,
+                          selectedConv.status === 'Selesai' ? 'Terbuka' : 'Selesai'
+                        )
+                      }
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition ${
+                        selectedConv.status === 'Selesai'
+                          ? 'border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100'
+                          : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                      }`}
+                    >
+                      {selectedConv.status === 'Selesai' ? (
+                        <>
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Buka Kembali
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Tandai Selesai
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
 
                 <div className="max-h-[340px] flex-1 space-y-3 overflow-y-auto bg-slate-50/40 p-4">
@@ -445,7 +499,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
                       const isMine =
                         mode === 'user'
                           ? msg.pengirimPeran === 'mahasiswa'
-                          : msg.pengirimPeran === 'petugas' || msg.pengirimPeran === 'admin';
+                          : msg.pengirimPeran === 'admin';
                       return (
                         <div
                           key={msg.id}
@@ -495,9 +549,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
                         if (sendError) setSendError('');
                       }}
                       placeholder={
-                        mode === 'petugas'
-                          ? 'Tulis balasan untuk pengunjung atau user...'
-                          : 'Tulis pertanyaan umum seputar layanan atau klaim...'
+                        mode === 'admin'
+                          ? 'Tulis balasan Administrator...'
+                          : 'Tulis pertanyaan kepada Administrator...'
                       }
                       className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-violet-600 focus:bg-white focus:outline-none"
                     />

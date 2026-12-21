@@ -119,6 +119,7 @@ CREATE TABLE IF NOT EXISTS conversations (
   user_nama VARCHAR(150) NOT NULL,
   topik VARCHAR(150) NOT NULL DEFAULT 'Pertanyaan Umum',
   titik_pengambilan_id VARCHAR(64) NULL,
+  status ENUM('Terbuka', 'Selesai') NOT NULL DEFAULT 'Terbuka',
   belum_dibaca_user INT NOT NULL DEFAULT 0,
   belum_dibaca_petugas INT NOT NULL DEFAULT 0,
   diperbarui_pada DATETIME NOT NULL,
@@ -153,6 +154,66 @@ CREATE TABLE IF NOT EXISTS activity_logs (
   aktor_peran ENUM('mahasiswa', 'petugas', 'admin') NOT NULL,
   aksi VARCHAR(191) NOT NULL,
   detail TEXT NOT NULL,
-  kategori_log ENUM('pendataan', 'klaim', 'penyerahan', 'moderasi', 'pengguna', 'sistem') NOT NULL,
+  kategori_log ENUM('pendataan', 'laporan', 'klaim', 'penyerahan', 'moderasi', 'pengguna', 'sistem') NOT NULL,
   INDEX idx_logs_waktu (waktu)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS found_item_reports (
+  id VARCHAR(64) NOT NULL PRIMARY KEY,
+  report_code VARCHAR(64) NOT NULL UNIQUE,
+  reporter_user_id VARCHAR(64) NULL,
+  guest_session_id VARCHAR(120) NULL,
+  reporter_name VARCHAR(150) NOT NULL,
+  reporter_nim VARCHAR(64) NULL,
+  reporter_phone VARCHAR(40) NOT NULL,
+  reporter_email VARCHAR(191) NULL,
+  item_name VARCHAR(191) NOT NULL,
+  category_id VARCHAR(64) NOT NULL,
+  description TEXT NOT NULL,
+  photo_url VARCHAR(500) NOT NULL,
+  found_date DATE NOT NULL,
+  found_location VARCHAR(255) NOT NULL,
+  chronology TEXT NULL,
+  destination_location_id VARCHAR(64) NOT NULL,
+  status ENUM('Menunggu Penyerahan', 'Barang Diterima Pos', 'Perlu Perbaikan', 'Ditolak', 'Selesai') NOT NULL DEFAULT 'Menunggu Penyerahan',
+  rejection_reason TEXT NULL,
+  admin_note TEXT NULL,
+  read_by_officer TINYINT(1) NOT NULL DEFAULT 0,
+  read_by_admin TINYINT(1) NOT NULL DEFAULT 0,
+  received_by VARCHAR(64) NULL,
+  received_by_name VARCHAR(150) NULL,
+  received_at DATETIME NULL,
+  item_id VARCHAR(64) NULL UNIQUE,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_reports_dest (destination_location_id, status),
+  INDEX idx_reports_user (reporter_user_id),
+  INDEX idx_reports_guest (guest_session_id),
+  CONSTRAINT fk_reports_reporter
+    FOREIGN KEY (reporter_user_id) REFERENCES users(id)
+    ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_reports_category
+    FOREIGN KEY (category_id) REFERENCES categories(id)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_reports_dest_location
+    FOREIGN KEY (destination_location_id) REFERENCES locations(id)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_reports_receiver
+    FOREIGN KEY (received_by) REFERENCES users(id)
+    ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_reports_item
+    FOREIGN KEY (item_id) REFERENCES items(id)
+    ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS found_report_status_history (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  report_id VARCHAR(64) NOT NULL,
+  status ENUM('Menunggu Penyerahan', 'Barang Diterima Pos', 'Perlu Perbaikan', 'Ditolak', 'Selesai') NOT NULL,
+  waktu DATETIME NOT NULL,
+  oleh_nama VARCHAR(150) NOT NULL,
+  catatan TEXT NULL,
+  CONSTRAINT fk_report_history_report
+    FOREIGN KEY (report_id) REFERENCES found_item_reports(id)
+    ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

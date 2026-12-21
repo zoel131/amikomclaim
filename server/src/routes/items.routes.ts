@@ -34,8 +34,20 @@ router.post('/', requireRole('petugas', 'admin'), async (req, res) => {
     const deskripsi = String(req.body?.deskripsi ?? '').trim();
     const tanggalDitemukan = String(req.body?.tanggalDitemukan ?? '').slice(0, 10);
     const lokasiDitemukan = String(req.body?.lokasiDitemukan ?? '').trim();
-    const titikPengambilanId = String(req.body?.titikPengambilanId ?? '').trim();
-    const foto = persistImageIfDataUrl(String(req.body?.foto ?? ''));
+    const titikPengambilanId =
+      currentUser.peran === 'petugas' && currentUser.titikPengambilanId
+        ? currentUser.titikPengambilanId
+        : String(req.body?.titikPengambilanId ?? '').trim();
+    let foto = '';
+    try {
+      foto = persistImageIfDataUrl(String(req.body?.foto ?? ''));
+    } catch (imgErr) {
+      res.status(400).json({
+        ok: false,
+        error: imgErr instanceof Error ? imgErr.message : 'Format foto tidak valid.',
+      });
+      return;
+    }
 
     if (
       !namaBarang ||
@@ -119,6 +131,17 @@ router.patch('/:id', requireRole('petugas', 'admin'), async (req, res) => {
     }
 
     const existing = rows[0];
+    if (
+      currentUser.peran === 'petugas' &&
+      currentUser.titikPengambilanId &&
+      existing.titik_pengambilan_id !== currentUser.titikPengambilanId
+    ) {
+      res.status(403).json({
+        ok: false,
+        error: 'Petugas Pos hanya dapat mengubah barang pada Pos penugasannya.',
+      });
+      return;
+    }
     const namaBarang =
       req.body?.namaBarang !== undefined
         ? String(req.body.namaBarang).trim()
@@ -136,9 +159,11 @@ router.patch('/:id', requireRole('petugas', 'admin'), async (req, res) => {
         ? String(req.body.lokasiDitemukan).trim()
         : existing.lokasi_ditemukan;
     const titikPengambilanId =
-      req.body?.titikPengambilanId !== undefined
-        ? String(req.body.titikPengambilanId).trim()
-        : existing.titik_pengambilan_id;
+      currentUser.peran === 'petugas' && currentUser.titikPengambilanId
+        ? currentUser.titikPengambilanId
+        : req.body?.titikPengambilanId !== undefined
+          ? String(req.body.titikPengambilanId).trim()
+          : existing.titik_pengambilan_id;
 
     await pool.query(
       `UPDATE items SET nama_barang = ?, kategori_id = ?, deskripsi = ?, lokasi_ditemukan = ?, titik_pengambilan_id = ? WHERE id = ?`,
@@ -176,6 +201,17 @@ router.patch('/:id/status', requireRole('petugas', 'admin'), async (req, res) =>
     );
     if (rows.length === 0) {
       res.status(404).json({ ok: false, error: 'Barang tidak ditemukan.' });
+      return;
+    }
+    if (
+      currentUser.peran === 'petugas' &&
+      currentUser.titikPengambilanId &&
+      rows[0].titik_pengambilan_id !== currentUser.titikPengambilanId
+    ) {
+      res.status(403).json({
+        ok: false,
+        error: 'Petugas Pos hanya dapat mengubah status barang pada Pos penugasannya.',
+      });
       return;
     }
 
@@ -235,9 +271,18 @@ router.post('/:id/handover', requireRole('petugas', 'admin'), async (req, res) =
     const catatanVerifikasi = String(req.body?.catatanVerifikasi ?? '').trim();
     const ktmTerverifikasi = Boolean(req.body?.ktmTerverifikasi);
     const izinPublikasiFoto = Boolean(req.body?.izinPublikasiFoto);
-    const fotoDokumentasi = persistImageIfDataUrl(
-      String(req.body?.fotoDokumentasi ?? '')
-    );
+    let fotoDokumentasi = '';
+    try {
+      fotoDokumentasi = persistImageIfDataUrl(
+        String(req.body?.fotoDokumentasi ?? '')
+      );
+    } catch (imgErr) {
+      res.status(400).json({
+        ok: false,
+        error: imgErr instanceof Error ? imgErr.message : 'Foto dokumentasi tidak valid.',
+      });
+      return;
+    }
 
     if (!namaPenerima || !nimAtauIdentitas || !ktmTerverifikasi || !fotoDokumentasi) {
       res.status(400).json({
@@ -257,6 +302,17 @@ router.post('/:id/handover', requireRole('petugas', 'admin'), async (req, res) =
     }
 
     const target = itemRows[0];
+    if (
+      currentUser.peran === 'petugas' &&
+      currentUser.titikPengambilanId &&
+      target.titik_pengambilan_id !== currentUser.titikPengambilanId
+    ) {
+      res.status(403).json({
+        ok: false,
+        error: 'Petugas Pos hanya dapat menyerahkan barang pada Pos penugasannya.',
+      });
+      return;
+    }
     const now = toMySqlDateTime();
 
     await conn.beginTransaction();
@@ -314,6 +370,28 @@ router.post('/:id/handover', requireRole('petugas', 'admin'), async (req, res) =
         `INSERT INTO claim_status_history (klaim_id, status, waktu, oleh_nama, catatan)
          VALUES (?, 'Selesai', ?, ?, ?)`,
         [c.id, now, currentUser.nama, 'Serah terima barang dikonfirmasi dan didokumentasikan.']
+      );
+    }
+
+    // Jika barang berasal dari Laporan Penemuan, tandai laporan sebagai Selesai
+    const [linkedReports] = await conn.query<RowDataPacket[]>(
+      'SELECT id FROM found_item_reports WHERE item_id = ? LIMIT 1',
+      [itemId]
+    );
+    if (linkedReports.length > 0) {
+      await conn.query(
+        `UPDATE found_item_reports SET status = 'Selesai', updated_at = ? WHERE id = ?`,
+        [now, linkedReports[0].id]
+      );
+      await conn.query(
+        `INSERT INTO found_report_status_history (report_id, status, waktu, oleh_nama, catatan)
+         VALUES (?, 'Selesai', ?, ?, ?)`,
+        [
+          linkedReports[0].id,
+          now,
+          currentUser.nama,
+          `Barang (${target.kode_barang}) telah diserahterimakan kepada pemilik sah (${namaPenerima}).`,
+        ]
       );
     }
 

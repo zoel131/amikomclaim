@@ -146,6 +146,7 @@ export function mapConversationRow(row: RowDataPacket, msgRows: RowDataPacket[])
     userNama: row.user_nama,
     topik: row.topik,
     titikPengambilanId: row.titik_pengambilan_id || undefined,
+    status: (row.status || 'Terbuka') as 'Terbuka' | 'Selesai',
     belumDibacaUser: Number(row.belum_dibaca_user || 0),
     belumDibacaPetugas: Number(row.belum_dibaca_petugas || 0),
     diperbaruiPada: toIsoLocalString(row.diperbarui_pada),
@@ -156,6 +157,44 @@ export function mapConversationRow(row: RowDataPacket, msgRows: RowDataPacket[])
       pengirimPeran: m.pengirim_peran,
       isi: m.isi,
       waktu: toIsoLocalString(m.waktu),
+    })),
+  };
+}
+
+export function mapFoundReportRow(row: RowDataPacket, historyRows: RowDataPacket[] = []) {
+  return {
+    id: row.id,
+    reportCode: row.report_code,
+    reporterUserId: row.reporter_user_id || undefined,
+    guestSessionId: row.guest_session_id || undefined,
+    reporterName: row.reporter_name,
+    reporterNim: row.reporter_nim || undefined,
+    reporterPhone: row.reporter_phone,
+    reporterEmail: row.reporter_email || undefined,
+    itemName: row.item_name,
+    categoryId: row.category_id,
+    description: row.description,
+    photoUrl: row.photo_url,
+    foundDate: String(row.found_date).slice(0, 10),
+    foundLocation: row.found_location,
+    chronology: row.chronology || undefined,
+    destinationLocationId: row.destination_location_id,
+    status: row.status,
+    rejectionReason: row.rejection_reason || undefined,
+    adminNote: row.admin_note || undefined,
+    readByOfficer: Boolean(row.read_by_officer),
+    readByAdmin: Boolean(row.read_by_admin),
+    receivedBy: row.received_by || undefined,
+    receivedByName: row.received_by_name || undefined,
+    receivedAt: row.received_at ? toIsoLocalString(row.received_at) : undefined,
+    itemId: row.item_id || undefined,
+    createdAt: toIsoLocalString(row.created_at),
+    updatedAt: toIsoLocalString(row.updated_at),
+    riwayatStatus: historyRows.map((h) => ({
+      status: h.status,
+      waktu: toIsoLocalString(h.waktu),
+      olehNama: h.oleh_nama,
+      catatan: h.catatan || undefined,
     })),
   };
 }

@@ -134,6 +134,28 @@ router.post('/', requireRole('mahasiswa'), async (req, res) => {
 
 router.patch('/:id/read', requireRole('petugas', 'admin'), async (req, res) => {
   try {
+    const currentUser = (req as AuthenticatedRequest).user!;
+    const [rows] = await pool.query<RowDataPacket[]>(
+      `SELECT c.id, i.titik_pengambilan_id FROM claims c
+       INNER JOIN items i ON i.id = c.barang_id
+       WHERE c.id = ? LIMIT 1`,
+      [req.params.id]
+    );
+    if (rows.length === 0) {
+      res.status(404).json({ ok: false, error: 'Data klaim tidak ditemukan.' });
+      return;
+    }
+    if (
+      currentUser.peran === 'petugas' &&
+      currentUser.titikPengambilanId &&
+      rows[0].titik_pengambilan_id !== currentUser.titikPengambilanId
+    ) {
+      res.status(403).json({
+        ok: false,
+        error: 'Anda hanya dapat menandai klaim pada pos penugasan Anda.',
+      });
+      return;
+    }
     await pool.query('UPDATE claims SET dibaca_petugas = 1 WHERE id = ?', [req.params.id]);
     res.json({ ok: true });
   } catch (err) {

@@ -5,6 +5,7 @@ import {
   mapCategoryRow,
   mapClaimRow,
   mapConversationRow,
+  mapFoundReportRow,
   mapItemRow,
   mapLocationRow,
   mapLogRow,
@@ -16,7 +17,14 @@ import {
 export async function insertActivityLog(params: {
   aksi: string;
   detail: string;
-  kategoriLog: 'pendataan' | 'klaim' | 'penyerahan' | 'moderasi' | 'pengguna' | 'sistem';
+  kategoriLog:
+    | 'pendataan'
+    | 'laporan'
+    | 'klaim'
+    | 'penyerahan'
+    | 'moderasi'
+    | 'pengguna'
+    | 'sistem';
   actorNama: string;
   actorPeran: 'mahasiswa' | 'petugas' | 'admin';
 }) {
@@ -96,7 +104,7 @@ export async function loadBootstrapData(
 
   const claims = claimRows.map((c) => mapClaimRow(c, historyByClaim.get(c.id) ?? []));
 
-  // Conversations strictly scoped by role / guest session
+  // Conversations strictly scoped: Admin melihat semua, User melihat miliknya, Tamu melihat sesinya, Petugas TIDAK memiliki akses chat
   let convRows: RowDataPacket[] = [];
   if (!currentUser) {
     if (guestSessionId) {
@@ -116,22 +124,7 @@ export async function loadBootstrapData(
       [currentUser.id]
     );
     convRows = rows;
-  } else if (currentUser.peran === 'petugas') {
-    if (currentUser.titikPengambilanId) {
-      const [rows] = await pool.query<RowDataPacket[]>(
-        `SELECT * FROM conversations
-         WHERE titik_pengambilan_id IS NULL OR titik_pengambilan_id = ?
-         ORDER BY diperbarui_pada DESC`,
-        [currentUser.titikPengambilanId]
-      );
-      convRows = rows;
-    } else {
-      const [rows] = await pool.query<RowDataPacket[]>(
-        'SELECT * FROM conversations ORDER BY diperbarui_pada DESC'
-      );
-      convRows = rows;
-    }
-  } else {
+  } else if (currentUser.peran === 'admin') {
     const [rows] = await pool.query<RowDataPacket[]>(
       'SELECT * FROM conversations ORDER BY diperbarui_pada DESC'
     );
@@ -154,6 +147,61 @@ export async function loadBootstrapData(
 
   const conversations = convRows.map((c) =>
     mapConversationRow(c, msgByConv.get(c.id) ?? [])
+  );
+
+  // Found item reports strictly scoped by role / guest session
+  let reportRows: RowDataPacket[] = [];
+  if (!currentUser) {
+    if (guestSessionId) {
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT * FROM found_item_reports
+         WHERE guest_session_id = ?
+         ORDER BY updated_at DESC`,
+        [guestSessionId]
+      );
+      reportRows = rows;
+    }
+  } else if (currentUser.peran === 'mahasiswa') {
+    const [rows] = await pool.query<RowDataPacket[]>(
+      `SELECT * FROM found_item_reports
+       WHERE reporter_user_id = ?
+       ORDER BY updated_at DESC`,
+      [currentUser.id]
+    );
+    reportRows = rows;
+  } else if (currentUser.peran === 'petugas') {
+    if (currentUser.titikPengambilanId) {
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT * FROM found_item_reports
+         WHERE destination_location_id = ?
+         ORDER BY updated_at DESC`,
+        [currentUser.titikPengambilanId]
+      );
+      reportRows = rows;
+    }
+  } else {
+    const [rows] = await pool.query<RowDataPacket[]>(
+      'SELECT * FROM found_item_reports ORDER BY updated_at DESC'
+    );
+    reportRows = rows;
+  }
+
+  const repHistoryMap = new Map<string, RowDataPacket[]>();
+  if (reportRows.length > 0) {
+    const reportIds = reportRows.map((r) => r.id);
+    const [rhRows] = await pool.query<RowDataPacket[]>(
+      'SELECT * FROM found_report_status_history WHERE report_id IN (?) ORDER BY id ASC',
+      [reportIds]
+    );
+    for (const h of rhRows) {
+      const list = repHistoryMap.get(h.report_id) ?? [];
+      list.push(h);
+      repHistoryMap.set(h.report_id, list);
+    }
+  }
+
+  const foundReports = reportRows.map((r) =>
+    mapFoundReportRow(r, repHistoryMap.get(r.id) ?? [])
   );
 
   // Users and activity logs: full list for admin/officer logs; minimal for others
@@ -180,6 +228,7 @@ export async function loadBootstrapData(
     locations: locRows.map(mapLocationRow),
     claims,
     conversations,
+    foundReports,
     users,
     logs,
     demoMode: env.allowDemoMode,

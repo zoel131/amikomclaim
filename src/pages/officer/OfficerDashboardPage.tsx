@@ -13,7 +13,6 @@ import {
   ImagePlus,
   LayoutDashboard,
   MapPin,
-  MessageSquare,
   Package,
   PackageCheck,
   Search,
@@ -23,19 +22,30 @@ import {
 } from 'lucide-react';
 import { OfficerTab, useApp } from '../../context/AppContext';
 import { SAMPLE_HANDOVER_PHOTOS, SAMPLE_UPLOAD_OPTIONS } from '../../data/seedData';
-import { Barang, Klaim, LokasiId, StatusBarang, StatusKlaim } from '../../types';
+import {
+  Barang,
+  Klaim,
+  LaporanPenemuan,
+  LokasiId,
+  StatusBarang,
+  StatusKlaim,
+  StatusLaporanPenemuan,
+} from '../../types';
 import {
   formatTanggalIndonesia,
   formatTanggalWaktuIndonesia,
   readFileAsDataUrl,
   validateImageFile,
 } from '../../utils/validators';
-import { ClaimStatusBadge, StatusBadge } from '../../components/common/StatusBadge';
+import {
+  ClaimStatusBadge,
+  ReportStatusBadge,
+  StatusBadge,
+} from '../../components/common/StatusBadge';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { ItemDetailModal } from '../../components/common/ItemDetailModal';
 import { ArchiveDetailModal } from '../../components/common/ArchiveDetailModal';
-import { ChatPanel } from '../../components/chat/ChatPanel';
 import { HandoverPhotoPicker } from '../../components/officer/HandoverPhotoPicker';
 
 interface OfficerDashboardPageProps {
@@ -52,29 +62,37 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
     categories,
     locations,
     claims,
+    foundReports,
     logs,
     currentUser,
     officerDashboardTab: tab,
     setOfficerDashboardTab: setTab,
     setRoute,
-    setActiveChatId,
     addFoundItem,
     updateItem,
     updateItemStatus,
     serahkanBarang,
     markClaimReadByOfficer,
     updateClaimStatus,
-    openOrCreateGeneralConversation,
+    markReportRead,
+    confirmReceiveReport,
+    rejectFoundReport,
     pushToast,
     getLocationById,
     getCategoryName,
     getUnreadOfficerClaimsCount,
-    getUnreadChatCount,
+    getUnreadOfficerReportsCount,
   } = useApp();
 
   // Klaim masuk state
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
   const [claimNoteDraft, setClaimNoteDraft] = useState('');
+
+  // Verifikasi Penerimaan Laporan state (UC-15)
+  const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
+  const [reportStatusFilter, setReportStatusFilter] = useState<'semua' | StatusLaporanPenemuan>('semua');
+  const [reportNoteDraft, setReportNoteDraft] = useState('');
+  const [confirmReceiveReportTarget, setConfirmReceiveReportTarget] = useState<LaporanPenemuan | null>(null);
 
   useEffect(() => {
     if (initialClaimId) {
@@ -134,7 +152,17 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
 
   const officerPos = currentUser?.titikPengambilanId;
   const unreadClaimsCount = getUnreadOfficerClaimsCount(officerPos);
-  const unreadChatCount = getUnreadChatCount();
+  const unreadReportsCount = getUnreadOfficerReportsCount(officerPos);
+
+  const posReports = useMemo(() => {
+    return foundReports
+      .filter((r) => !officerPos || r.destinationLocationId === officerPos)
+      .filter((r) => reportStatusFilter === 'semua' || r.status === reportStatusFilter)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }, [foundReports, officerPos, reportStatusFilter]);
+
+  const activeReport: LaporanPenemuan | null =
+    posReports.find((r) => r.id === selectedReportId) ?? posReports[0] ?? null;
 
   const posItems = useMemo(
     () =>
@@ -170,6 +198,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
   const filteredManageItems = useMemo(() => {
     const q = manageQuery.trim().toLowerCase();
     return items.filter((item) => {
+      const matchPosScope = !officerPos || item.titikPengambilanId === officerPos;
       const matchQ =
         !q ||
         item.namaBarang.toLowerCase().includes(q) ||
@@ -177,9 +206,9 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
       const matchS = manageStatus === 'semua' || item.status === manageStatus;
       const matchL =
         manageLocation === 'semua' || item.titikPengambilanId === manageLocation;
-      return matchQ && matchS && matchL;
+      return matchPosScope && matchQ && matchS && matchL;
     });
-  }, [items, manageQuery, manageStatus, manageLocation]);
+  }, [items, officerPos, manageQuery, manageStatus, manageLocation]);
 
   const selectedHandoverItem =
     items.find((i) => i.id === selectedHandoverId && i.status === 'Tersimpan') ?? null;
@@ -300,16 +329,20 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
     }
   };
 
-  const handleOpenClaimChat = async (klm: Klaim) => {
-    const conv = await openOrCreateGeneralConversation({
-      targetUserId: klm.userId,
-      topik: 'Proses Klaim & Penyerahan',
-      titikPengambilanId: currentUser?.titikPengambilanId,
-    });
-    if (conv) {
-      setActiveChatId(conv.id);
-      setTab('chat');
+  const handleRejectReport = async (
+    rep: LaporanPenemuan,
+    status: 'Ditolak' | 'Perlu Perbaikan'
+  ) => {
+    if (!reportNoteDraft.trim() || reportNoteDraft.trim().length < 5) {
+      pushToast(
+        'error',
+        'Alasan Wajib Diisi',
+        'Tuliskan alasan penolakan atau catatan perbaikan minimal 5 karakter.'
+      );
+      return;
     }
+    const res = await rejectFoundReport(rep.id, reportNoteDraft.trim(), status);
+    if (res.ok) setReportNoteDraft('');
   };
 
   const myPosName = officerPos ? getLocationById(officerPos).nama : 'Semua Pos';
@@ -327,12 +360,25 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
             Dashboard Petugas Pos AmikomClaim
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Verifikasi klaim User, koordinasi lewat pesan, catat barang temuan, dan proses
-            penyerahan beserta foto dokumentasi.
+            Verifikasi penerimaan laporan penemuan barang, tinjau klaim masuk, catat
+            barang temuan, dan proses penyerahan beserta foto dokumentasi khusus Pos{' '}
+            <strong>{myPosName}</strong>.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('verifikasi-penerimaan')}
+            className="inline-flex items-center gap-2 rounded-xl border border-violet-300 bg-violet-50 px-3.5 py-2.5 text-sm font-bold text-violet-950 transition hover:bg-violet-100"
+          >
+            <PackageCheck className="h-4 w-4 text-violet-700" />
+            Laporan Masuk
+            <span className="rounded-full bg-violet-700 px-2 py-0.5 text-xs font-extrabold text-white">
+              {unreadReportsCount}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -372,16 +418,16 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                 icon: <LayoutDashboard className="h-4 w-4" />,
               },
               {
+                id: 'verifikasi-penerimaan' as OfficerTab,
+                label: 'Verifikasi Penerimaan Barang',
+                icon: <PackageCheck className="h-4 w-4" />,
+                badge: unreadReportsCount,
+              },
+              {
                 id: 'klaim' as OfficerTab,
                 label: `Klaim Masuk (${posClaims.length})`,
                 icon: <ClipboardList className="h-4 w-4" />,
                 badge: unreadClaimsCount,
-              },
-              {
-                id: 'chat' as OfficerTab,
-                label: 'Pesan / Chat Pengunjung & User',
-                icon: <MessageSquare className="h-4 w-4" />,
-                badge: unreadChatCount,
               },
               {
                 id: 'catat' as OfficerTab,
@@ -660,15 +706,6 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                                   Diajukan {formatTanggalWaktuIndonesia(activeClaim.dibuatPada)}
                                 </p>
                               </div>
-
-                              <button
-                                type="button"
-                                onClick={() => handleOpenClaimChat(activeClaim)}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2 text-xs font-bold text-violet-800 hover:bg-violet-100"
-                              >
-                                <MessageSquare className="h-4 w-4" />
-                                Buka Chat Pengunjung &amp; User
-                              </button>
                             </div>
 
                             {/* Foto & Data Barang + Profil User */}
@@ -834,8 +871,249 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
             </div>
           )}
 
-          {/* TAB 3: PESAN / CHAT USER */}
-          {tab === 'chat' && <ChatPanel mode="petugas" />}
+          {/* TAB: VERIFIKASI PENERIMAAN BARANG (UC-15) */}
+          {tab === 'verifikasi-penerimaan' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Verifikasi Penerimaan Barang — {myPosName}
+                  </h2>
+                  <p className="text-xs text-slate-600">
+                    Cocokkan fisik barang yang diserahkan pelapor dengan foto &amp; deskripsi
+                    laporan. Setelah menekan <strong>Terima Barang</strong>, barang otomatis
+                    masuk katalog publik.
+                  </p>
+                </div>
+                <select
+                  value={reportStatusFilter}
+                  onChange={(e) =>
+                    setReportStatusFilter(
+                      e.target.value as 'semua' | StatusLaporanPenemuan
+                    )
+                  }
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700"
+                >
+                  <option value="semua">Semua Status</option>
+                  <option value="Menunggu Penyerahan">Menunggu Penyerahan</option>
+                  <option value="Barang Diterima Pos">Barang Diterima Pos</option>
+                  <option value="Perlu Perbaikan">Perlu Perbaikan</option>
+                  <option value="Ditolak">Ditolak</option>
+                  <option value="Selesai">Selesai</option>
+                </select>
+              </div>
+
+              {posReports.length === 0 ? (
+                <EmptyState
+                  title="Belum Ada Laporan Penemuan untuk Pos Ini"
+                  description="Laporan penemuan yang ditujukan ke pos penugasan Anda akan muncul di sini."
+                />
+              ) : (
+                <div className="grid gap-5 lg:grid-cols-12">
+                  <div className="space-y-2.5 lg:col-span-5">
+                    {posReports.map((rep) => {
+                      const isActive = activeReport?.id === rep.id;
+                      return (
+                        <button
+                          key={rep.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedReportId(rep.id);
+                            setReportNoteDraft('');
+                            if (!rep.readByOfficer) void markReportRead(rep.id);
+                          }}
+                          className={`w-full rounded-2xl border p-3.5 text-left transition ${
+                            isActive
+                              ? 'border-violet-600 bg-violet-50/70 ring-1 ring-violet-600/20'
+                              : 'border-slate-200 bg-white hover:border-violet-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-xs font-extrabold text-violet-800">
+                              {rep.reportCode}
+                            </span>
+                            {!rep.readByOfficer && (
+                              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                Baru
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-sm font-bold text-slate-900">
+                            {rep.itemName}
+                          </p>
+                          <p className="text-[11px] text-slate-600">
+                            Pelapor: {rep.reporterName}
+                          </p>
+                          <div className="mt-2 flex items-center justify-between gap-2">
+                            <ReportStatusBadge status={rep.status} />
+                            <span className="text-[10px] text-slate-400">
+                              {formatTanggalIndonesia(rep.foundDate)}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="lg:col-span-7">
+                    {activeReport && (
+                      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-xs font-extrabold text-violet-700">
+                                {activeReport.reportCode}
+                              </span>
+                              <ReportStatusBadge status={activeReport.status} />
+                            </div>
+                            <h3 className="mt-1 text-lg font-extrabold text-slate-900">
+                              {activeReport.itemName}
+                            </h3>
+                            <p className="text-xs text-slate-500">
+                              {getCategoryName(activeReport.categoryId)} • Dilaporkan{' '}
+                              {formatTanggalWaktuIndonesia(activeReport.createdAt)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                            <img
+                              src={activeReport.photoUrl}
+                              alt={activeReport.itemName}
+                              className="h-40 w-full rounded-lg bg-white object-contain"
+                            />
+                            <p className="mt-2 text-xs font-bold text-slate-900">
+                              Ditemukan: {formatTanggalIndonesia(activeReport.foundDate)}
+                            </p>
+                            <p className="text-[11px] text-slate-600">
+                              {activeReport.foundLocation}
+                            </p>
+                          </div>
+
+                          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                            <p className="font-extrabold text-violet-900">
+                              Identitas Pelapor
+                            </p>
+                            <div>
+                              <p className="text-[11px] text-slate-500">Nama</p>
+                              <p className="font-bold text-slate-900">
+                                {activeReport.reporterName}
+                              </p>
+                            </div>
+                            {activeReport.reporterNim && (
+                              <div>
+                                <p className="text-[11px] text-slate-500">NIM</p>
+                                <p className="font-bold text-slate-900">
+                                  {activeReport.reporterNim}
+                                </p>
+                              </div>
+                            )}
+                            <div>
+                              <p className="text-[11px] text-slate-500">
+                                Kontak / WhatsApp
+                              </p>
+                              <p className="font-bold text-slate-900">
+                                {activeReport.reporterPhone}
+                              </p>
+                            </div>
+                            {activeReport.reporterEmail && (
+                              <div>
+                                <p className="text-[11px] text-slate-500">Email</p>
+                                <p className="font-semibold text-slate-800">
+                                  {activeReport.reporterEmail}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5 text-xs">
+                          <p className="font-bold text-slate-700 uppercase">
+                            Deskripsi &amp; Kronologi
+                          </p>
+                          <p className="rounded-xl bg-slate-50 p-3 text-slate-800">
+                            {activeReport.description}
+                          </p>
+                          {activeReport.chronology && (
+                            <p className="text-slate-600">
+                              <strong>Kronologi:</strong> {activeReport.chronology}
+                            </p>
+                          )}
+                        </div>
+
+                        {activeReport.itemId && (
+                          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                            <strong>Sudah Diterima &amp; Masuk Katalog:</strong> Barang
+                            fisik telah resmi tercatat di tabel <code>items</code> (ID:{' '}
+                            <code>{activeReport.itemId}</code>) oleh{' '}
+                            {activeReport.receivedByName ?? 'Petugas Pos'}.
+                          </div>
+                        )}
+
+                        {activeReport.rejectionReason && (
+                          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                            <strong>Catatan Penolakan / Perbaikan:</strong>{' '}
+                            {activeReport.rejectionReason}
+                          </div>
+                        )}
+
+                        {!activeReport.itemId &&
+                          (activeReport.status === 'Menunggu Penyerahan' ||
+                            activeReport.status === 'Perlu Perbaikan') && (
+                            <div className="space-y-3 rounded-2xl border border-violet-200 bg-violet-50/50 p-4">
+                              <label className="block text-xs font-bold text-slate-800">
+                                Catatan Penerimaan / Alasan Penolakan (Wajib jika ditolak)
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={reportNoteDraft}
+                                onChange={(e) => setReportNoteDraft(e.target.value)}
+                                placeholder="Tuliskan kondisi fisik saat diterima atau alasan jika penerimaan ditolak..."
+                                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:border-violet-600 focus:outline-none"
+                              />
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setConfirmReceiveReportTarget(activeReport)
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                                >
+                                  <CheckCircle2 className="h-4 w-4" />
+                                  Terima Barang &amp; Masukkan Katalog
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleRejectReport(
+                                      activeReport,
+                                      'Perlu Perbaikan'
+                                    )
+                                  }
+                                  className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-900 hover:bg-sky-100"
+                                >
+                                  Tandai Perlu Perbaikan
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleRejectReport(activeReport, 'Ditolak')
+                                  }
+                                  className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                                >
+                                  Tolak Penerimaan
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* TAB 4: PENDATAAN BARANG TEMUAN */}
           {tab === 'catat' && (
@@ -960,10 +1238,11 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                       </label>
                       <select
                         value={titikPengambilanId}
+                        disabled={Boolean(officerPos)}
                         onChange={(e) =>
                           setTitikPengambilanId(e.target.value as LokasiId)
                         }
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-80"
                       >
                         {locations.map((loc) => (
                           <option key={loc.id} value={loc.id}>
@@ -1693,6 +1972,21 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
           </form>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmReceiveReportTarget)}
+        title="Konfirmasi Terima Barang Fisik?"
+        description={`Laporan ${confirmReceiveReportTarget?.reportCode ?? ''} ("${confirmReceiveReportTarget?.itemName ?? ''}") akan dikonfirmasi diterima di Pos ${myPosName}, dibuatkan data barang resmi pada tabel items, dan langsung tampil di katalog publik.`}
+        confirmLabel="Ya, Terima & Masukkan Katalog"
+        onConfirm={async () => {
+          if (!confirmReceiveReportTarget) return;
+          const target = confirmReceiveReportTarget;
+          setConfirmReceiveReportTarget(null);
+          const res = await confirmReceiveReport(target.id, reportNoteDraft.trim());
+          if (res.ok) setReportNoteDraft('');
+        }}
+        onCancel={() => setConfirmReceiveReportTarget(null)}
+      />
 
       <ConfirmDialog
         open={confirmHandoverOpen}
