@@ -411,7 +411,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
 
       {/* Layout Sidebar + Konten */}
       <div className="mt-6 grid gap-6 lg:grid-cols-12">
-        <aside className="lg:col-span-3">
+        <aside className="min-w-0 lg:col-span-3">
           <nav className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 lg:flex-col">
             {[
               {
@@ -453,7 +453,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition ${
+                  className={`flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition lg:whitespace-normal ${
                     active
                       ? 'bg-violet-700 text-white shadow-xs'
                       : 'text-slate-700 hover:bg-slate-100'
@@ -499,7 +499,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
           </div>
         </aside>
 
-        <main className="space-y-6 lg:col-span-9">
+        <main className="min-w-0 space-y-6 lg:col-span-9">
           {/* TAB 1: RINGKASAN */}
           {tab === 'ringkasan' && (
             <>
@@ -1391,8 +1391,12 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                   description="Tidak ada barang yang cocok dengan filter pencarian Anda."
                 />
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[700px] border-collapse text-left text-sm">
+                <>
+                  <p className="text-[11px] font-medium text-slate-500 sm:hidden">
+                    Geser tabel ke samping untuk melihat semua kolom →
+                  </p>
+                  <div className="mobile-table-scroll w-full overflow-x-auto">
+                    <table className="w-full min-w-[700px] border-collapse text-left text-sm">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 uppercase">
                         <th className="px-3 py-3">Barang</th>
@@ -1494,6 +1498,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </div>
           )}

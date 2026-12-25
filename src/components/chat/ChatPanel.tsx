@@ -272,11 +272,11 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:border-violet-600 focus:outline-none"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:border-violet-600 focus:outline-none sm:w-auto"
             >
               <option value="semua">Semua Kategori</option>
               {GENERAL_TOPICS.map((t) => (
@@ -286,7 +286,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
               ))}
             </select>
 
-            <div className="relative min-w-[180px] flex-1 sm:max-w-xs">
+            <div className="relative w-full min-w-0 flex-1 sm:min-w-[180px] sm:max-w-xs">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
@@ -310,10 +310,10 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
           }
         />
       ) : (
-        <div className="grid min-h-[480px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs md:grid-cols-12">
+        <div className="grid min-h-[480px] w-full min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs md:grid-cols-12">
           {/* Daftar Percakapan */}
           <aside
-            className={`border-b border-slate-200 md:col-span-4 md:border-r md:border-b-0 ${
+            className={`min-w-0 border-b border-slate-200 md:col-span-4 md:border-r md:border-b-0 ${
               mobileShowThread ? 'hidden md:block' : 'block'
             }`}
           >
@@ -410,18 +410,18 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ mode }) => {
 
           {/* Ruang Percakapan */}
           <div
-            className={`flex flex-col md:col-span-8 ${
+            className={`min-w-0 flex-col md:col-span-8 ${
               mobileShowThread ? 'flex' : 'hidden md:flex'
             }`}
           >
             {selectedConv ? (
               <>
-                <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-3 py-3 sm:gap-3 sm:px-4">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => setMobileShowThread(false)}
-                      className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-700 md:hidden"
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 md:hidden"
                       aria-label="Kembali ke daftar chat"
                     >
                       <ArrowLeft className="h-4 w-4" />
