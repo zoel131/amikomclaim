@@ -6,6 +6,7 @@ import {
   requireRole,
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
+import { INVALID_LOCATION_ERROR, isAllowedLocationId } from '../utils/locations.js';
 import { mapConversationRow, toMySqlDateTime } from '../utils/serializers.js';
 
 const router = Router();
@@ -127,6 +128,10 @@ router.post('/', async (req, res) => {
     const lokasi = req.body?.titikPengambilanId
       ? String(req.body.titikPengambilanId).trim()
       : null;
+    if (lokasi && !isAllowedLocationId(lokasi)) {
+      res.status(400).json({ ok: false, error: INVALID_LOCATION_ERROR });
+      return;
+    }
     const targetUserId = req.body?.targetUserId
       ? String(req.body.targetUserId).trim()
       : null;

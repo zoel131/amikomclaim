@@ -5,6 +5,7 @@ import { pool } from '../config/db.js';
 import { requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
 import { imageUpload } from '../middleware/upload.js';
 import { insertActivityLog } from '../utils/bootstrapData.js';
+import { INVALID_LOCATION_ERROR, isAllowedLocationId } from '../utils/locations.js';
 
 const router = Router();
 
@@ -128,6 +129,10 @@ router.patch('/locations/:id', requireRole('admin'), async (req, res) => {
   try {
     const currentUser = (req as AuthenticatedRequest).user!;
     const id = req.params.id;
+    if (!isAllowedLocationId(id)) {
+      res.status(400).json({ ok: false, error: INVALID_LOCATION_ERROR });
+      return;
+    }
     const lokasi = String(req.body?.lokasi ?? '').trim();
     const jamOperasional = String(req.body?.jamOperasional ?? '').trim();
     const keterangan = String(req.body?.keterangan ?? '').trim();
@@ -175,6 +180,10 @@ router.post('/users/officer', requireRole('admin'), async (req, res) => {
         ok: false,
         error: 'Lengkapi seluruh data petugas (kata sandi minimal 6 karakter).',
       });
+      return;
+    }
+    if (!isAllowedLocationId(titikPengambilanId)) {
+      res.status(400).json({ ok: false, error: INVALID_LOCATION_ERROR });
       return;
     }
 
@@ -241,8 +250,13 @@ router.patch('/users/:id/role', requireRole('admin'), async (req, res) => {
 
     const nextLoc =
       peran === 'petugas'
-        ? titikPengambilanId || rows[0].titik_pengambilan_id || 'upt-lab'
+        ? titikPengambilanId || rows[0].titik_pengambilan_id || 'pos-satpam'
         : null;
+
+    if (peran === 'petugas' && nextLoc && !isAllowedLocationId(nextLoc)) {
+      res.status(400).json({ ok: false, error: INVALID_LOCATION_ERROR });
+      return;
+    }
 
     await pool.query('UPDATE users SET peran = ?, titik_pengambilan_id = ? WHERE id = ?', [
       peran,

@@ -4,6 +4,7 @@ import { pool } from '../config/db.js';
 import { requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
 import { persistImageIfDataUrl } from '../middleware/upload.js';
 import { insertActivityLog } from '../utils/bootstrapData.js';
+import { INVALID_LOCATION_ERROR, isAllowedLocationId } from '../utils/locations.js';
 import { mapItemRow, toMySqlDateTime } from '../utils/serializers.js';
 
 const router = Router();
@@ -62,6 +63,10 @@ router.post('/', requireRole('petugas', 'admin'), async (req, res) => {
         ok: false,
         error: 'Lengkapi seluruh data barang temuan sebelum menyimpan.',
       });
+      return;
+    }
+    if (!isAllowedLocationId(titikPengambilanId)) {
+      res.status(400).json({ ok: false, error: INVALID_LOCATION_ERROR });
       return;
     }
 
@@ -164,6 +169,11 @@ router.patch('/:id', requireRole('petugas', 'admin'), async (req, res) => {
         : req.body?.titikPengambilanId !== undefined
           ? String(req.body.titikPengambilanId).trim()
           : existing.titik_pengambilan_id;
+
+    if (!isAllowedLocationId(titikPengambilanId)) {
+      res.status(400).json({ ok: false, error: INVALID_LOCATION_ERROR });
+      return;
+    }
 
     await pool.query(
       `UPDATE items SET nama_barang = ?, kategori_id = ?, deskripsi = ?, lokasi_ditemukan = ?, titik_pengambilan_id = ? WHERE id = ?`,

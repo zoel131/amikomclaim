@@ -165,7 +165,7 @@ CREATE TABLE IF NOT EXISTS found_item_reports (
   guest_session_id VARCHAR(120) NULL,
   reporter_name VARCHAR(150) NOT NULL,
   reporter_nim VARCHAR(64) NULL,
-  reporter_phone VARCHAR(40) NOT NULL,
+  reporter_phone VARCHAR(40) NULL,
   reporter_email VARCHAR(191) NULL,
   item_name VARCHAR(191) NOT NULL,
   category_id VARCHAR(64) NOT NULL,

@@ -12,6 +12,7 @@ import {
   KeyRound,
   Lock,
   MapPin,
+  MessageCircle,
   MessageSquare,
   Package,
   Plus,
@@ -36,6 +37,7 @@ import {
 import {
   formatTanggalIndonesia,
   formatTanggalWaktuIndonesia,
+  formatWhatsAppUrl,
 } from '../../utils/validators';
 import { ReportStatusBadge, StatusBadge } from '../../components/common/StatusBadge';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
@@ -376,7 +378,7 @@ export const AdminDashboardPage: React.FC = () => {
               },
               {
                 id: 'lokasi' as AdminTab,
-                label: '4 Lokasi Pos Resmi',
+                label: '3 Lokasi Pos Resmi',
                 icon: <MapPin className="h-4 w-4" />,
               },
               {
@@ -499,7 +501,7 @@ export const AdminDashboardPage: React.FC = () => {
               <div className="grid gap-6 md:grid-cols-2">
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                   <h2 className="text-base font-extrabold text-slate-900">
-                    Distribusi Barang di 4 Lokasi Resmi
+                    Distribusi Barang di 3 Lokasi Resmi
                   </h2>
                   <div className="mt-4 space-y-3">
                     {locations.map((loc) => {
@@ -696,7 +698,26 @@ export const AdminDashboardPage: React.FC = () => {
                             {activeAdminReport.reporterNim && (
                               <p>NIM: {activeAdminReport.reporterNim}</p>
                             )}
-                            <p>Kontak: {activeAdminReport.reporterPhone}</p>
+                            {(() => {
+                              const phone = activeAdminReport.reporterPhone?.trim() ?? '';
+                              const waUrl = formatWhatsAppUrl(phone);
+                              return (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p>Kontak / WhatsApp: {phone || '-'}</p>
+                                  {waUrl && (
+                                    <a
+                                      href={waUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+                                    >
+                                      <MessageCircle className="h-3 w-3" />
+                                      WhatsApp
+                                    </a>
+                                  )}
+                                </div>
+                              );
+                            })()}
                             {activeAdminReport.reporterEmail && (
                               <p>Email: {activeAdminReport.reporterEmail}</p>
                             )}
@@ -796,7 +817,7 @@ export const AdminDashboardPage: React.FC = () => {
                   }}
                   className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
                 >
-                  <option value="semua">Semua Lokasi (4 Pos)</option>
+                  <option value="semua">Semua Lokasi (3 Pos)</option>
                   {locations.map((l) => (
                     <option key={l.id} value={l.id}>
                       {l.nama}
@@ -1073,7 +1094,7 @@ export const AdminDashboardPage: React.FC = () => {
                     Data Petugas Pos &amp; Pengguna Sistem
                   </h2>
                   <p className="text-xs text-slate-600">
-                    Tambah akun Petugas Pos, atur penempatan pada 4 lokasi resmi, ubah peran,
+                    Tambah akun Petugas Pos, atur penempatan pada 3 lokasi resmi, ubah peran,
                     nonaktifkan akun, atau reset kata sandi.
                   </p>
                 </div>
@@ -1346,23 +1367,23 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 6: EMPAT LOKASI POS RESMI */}
+          {/* TAB 6: TIGA LOKASI POS RESMI */}
           {tab === 'lokasi' && (
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
               <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
                 <div>
                   <h2 className="text-lg font-extrabold text-slate-900">
-                    Empat Lokasi Pengumpulan Barang Resmi
+                    Tiga Lokasi Pengumpulan Barang Resmi
                   </h2>
                   <p className="mt-1 text-xs text-slate-600">
                     Sesuai ketentuan sistem, AmikomClaim memiliki{' '}
-                    <strong>tepat empat lokasi pengumpulan</strong>: UPT Lab, Ruang
-                    Pengajaran, Ruang Satpam, dan Ruang Parkir.
+                    <strong>tepat tiga lokasi pengumpulan</strong>: Pos Satpam, Ruang
+                    Pengajaran, dan UPT Lab.
                   </p>
                 </div>
                 <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-900">
                   <Lock className="h-3.5 w-3.5" />
-                  Terkunci 4 Lokasi
+                  Terkunci 3 Lokasi
                 </span>
               </div>
 
@@ -1584,7 +1605,7 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700">
-                  Penempatan Pos (4 Lokasi Resmi) *
+                  Penempatan Pos (3 Lokasi Resmi) *
                 </label>
                 <select
                   value={offPos}

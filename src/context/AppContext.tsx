@@ -118,7 +118,7 @@ export type AdminTab =
 export interface SubmitFoundReportInput {
   reporterName?: string;
   reporterNim?: string;
-  reporterPhone: string;
+  reporterPhone?: string;
   reporterEmail?: string;
   itemName: string;
   categoryId: string;

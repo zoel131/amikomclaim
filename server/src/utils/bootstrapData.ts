@@ -41,7 +41,9 @@ export async function loadBootstrapData(
   currentUser: SafeUserDto | null,
   guestSessionId: string
 ) {
-  const [locRows] = await pool.query<RowDataPacket[]>('SELECT * FROM locations');
+  const [locRows] = await pool.query<RowDataPacket[]>(
+    "SELECT * FROM locations WHERE id IN ('pos-satpam', 'ruang-pengajaran', 'upt-lab') ORDER BY FIELD(id, 'pos-satpam', 'ruang-pengajaran', 'upt-lab')"
+  );
   const [catRows] = await pool.query<RowDataPacket[]>(
     'SELECT * FROM categories ORDER BY id ASC'
   );

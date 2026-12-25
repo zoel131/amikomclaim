@@ -24,7 +24,7 @@ const GENERAL_TOPICS = [
 
 const QUICK_PROMPTS = [
   'Bagaimana cara melaporkan penemuan barang?',
-  'Di mana saja lokasi 4 pos resmi AmikomClaim?',
+  'Di mana saja lokasi 3 pos resmi AmikomClaim?',
   'Bagaimana alur klaim & pengambilan barang?',
 ];
 

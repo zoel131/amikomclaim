@@ -39,6 +39,9 @@ export async function resetAndSeedDatabase(): Promise<void> {
     await conn.query(
       "ALTER TABLE activity_logs MODIFY COLUMN kategori_log ENUM('pendataan', 'laporan', 'klaim', 'penyerahan', 'moderasi', 'pengguna', 'sistem') NOT NULL"
     );
+    await conn.query(
+      'ALTER TABLE found_item_reports MODIFY COLUMN reporter_phone VARCHAR(40) NULL'
+    );
 
     await conn.beginTransaction();
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');

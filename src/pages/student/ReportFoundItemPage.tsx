@@ -5,24 +5,22 @@ import {
   ClipboardCheck,
   Clock,
   FilePlus2,
-  ImagePlus,
   Loader2,
   MapPin,
   Search,
   Send,
   ShieldCheck,
-  Trash2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { LaporanPenemuan, LokasiId } from '../../types';
 import {
   formatTanggalIndonesia,
   formatTanggalWaktuIndonesia,
-  readFileAsDataUrl,
-  validateImageFile,
+  validateOptionalPhone,
 } from '../../utils/validators';
 import { ReportStatusBadge } from '../../components/common/StatusBadge';
 import { EmptyState } from '../../components/common/EmptyState';
+import { PhotoCapturePicker } from '../../components/common/PhotoCapturePicker';
 
 export const ReportFoundItemPage: React.FC = () => {
   const {
@@ -49,12 +47,11 @@ export const ReportFoundItemPage: React.FC = () => {
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? 'kat-1');
   const [description, setDescription] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
-  const [photoError, setPhotoError] = useState('');
   const [foundDate, setFoundDate] = useState(new Date().toISOString().slice(0, 10));
   const [foundLocation, setFoundLocation] = useState('');
   const [chronology, setChronology] = useState('');
   const [destinationLocationId, setDestinationLocationId] = useState<LokasiId>(
-    (locations[0]?.id as LokasiId) ?? 'upt-lab'
+    (locations[0]?.id as LokasiId) ?? 'pos-satpam'
   );
   const [statementConfirmed, setStatementConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -80,38 +77,18 @@ export const ReportFoundItemPage: React.FC = () => {
     return [];
   }, [foundReports, currentUser, guestSessionId]);
 
-  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    setPhotoError('');
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const validation = validateImageFile(file);
-    if (!validation.valid) {
-      setPhotoError(validation.error ?? 'Format foto tidak valid.');
-      return;
-    }
-    try {
-      const dataUrl = await readFileAsDataUrl(file);
-      setPhotoUrl(dataUrl);
-    } catch {
-      setPhotoError('Gagal membaca berkas foto.');
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
 
-    if (!currentUser) {
-      if (!reporterName.trim()) {
-        setFormError('Nama lengkap pelapor wajib diisi.');
-        return;
-      }
-      if (!reporterPhone.trim() || reporterPhone.replace(/\D/g, '').length < 8) {
-        setFormError('Nomor WhatsApp / kontak aktif wajib diisi (minimal 8 digit).');
-        return;
-      }
-    } else if (!(reporterPhone.trim() || currentUser.noTelepon?.trim())) {
-      setFormError('Masukkan nomor WhatsApp / kontak aktif agar petugas mudah menghubungi.');
+    if (!currentUser && !reporterName.trim()) {
+      setFormError('Nama lengkap pelapor wajib diisi.');
+      return;
+    }
+
+    const phoneCheck = validateOptionalPhone(reporterPhone);
+    if (!phoneCheck.valid) {
+      setFormError(phoneCheck.error ?? 'Format nomor WhatsApp tidak valid.');
       return;
     }
 
@@ -132,7 +109,7 @@ export const ReportFoundItemPage: React.FC = () => {
     const res = await submitFoundReport({
       reporterName: currentUser ? currentUser.nama : reporterName.trim(),
       reporterNim: currentUser ? currentUser.nim : reporterNim.trim() || undefined,
-      reporterPhone: reporterPhone.trim() || currentUser?.noTelepon || '',
+      reporterPhone: reporterPhone.trim(),
       reporterEmail: currentUser ? currentUser.email : reporterEmail.trim() || undefined,
       itemName: itemName.trim(),
       categoryId,
@@ -379,7 +356,9 @@ export const ReportFoundItemPage: React.FC = () => {
               type="button"
               onClick={() => {
                 setTrackCode(submittedReport.reportCode);
-                setTrackContact(submittedReport.reporterPhone);
+                setTrackContact(
+                  submittedReport.reporterPhone || submittedReport.reporterEmail || ''
+                );
                 setTab('lacak');
               }}
               className="inline-flex items-center gap-2 rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-violet-800"
@@ -418,8 +397,8 @@ export const ReportFoundItemPage: React.FC = () => {
               </h2>
               <p className="text-xs text-slate-500">
                 {currentUser
-                  ? 'Terisi otomatis dari profil akun Anda.'
-                  : 'Isi nama dan nomor WhatsApp aktif agar Petugas Pos dapat menghubungi bila diperlukan.'}
+                  ? 'Terisi otomatis dari profil akun Anda. Nomor WhatsApp bersifat opsional.'
+                  : 'Isi nama lengkap Anda. Nomor WhatsApp dan email bersifat opsional apabila ingin dihubungi Petugas Pos.'}
               </p>
             </div>
 
@@ -437,13 +416,13 @@ export const ReportFoundItemPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-slate-500">
-                    Nomor Telepon / WhatsApp *
+                    Nomor WhatsApp / Kontak Aktif (Opsional)
                   </label>
                   <input
                     type="tel"
                     value={reporterPhone}
                     onChange={(e) => setReporterPhone(e.target.value)}
-                    placeholder="08xxxxxxxxxx"
+                    placeholder="08xxxxxxxxxx (opsional)"
                     className="mt-1 w-full rounded-lg border border-violet-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-violet-600 focus:outline-none"
                   />
                 </div>
@@ -465,14 +444,13 @@ export const ReportFoundItemPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Nomor WhatsApp / Kontak Aktif *
+                    Nomor WhatsApp / Kontak Aktif (Opsional)
                   </label>
                   <input
                     type="tel"
-                    required
                     value={reporterPhone}
                     onChange={(e) => setReporterPhone(e.target.value)}
-                    placeholder="08xxxxxxxxxx"
+                    placeholder="08xxxxxxxxxx (opsional)"
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-violet-600 focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -509,42 +487,16 @@ export const ReportFoundItemPage: React.FC = () => {
                 <label className="mb-1.5 block text-xs font-bold text-slate-700">
                   Foto Barang (JPG/PNG, maks. 2 MB) *
                 </label>
-                {photoUrl ? (
-                  <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
-                    <img
-                      src={photoUrl}
-                      alt="Pratinjau barang temuan"
-                      className="aspect-[4/3] w-full object-contain p-2"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setPhotoUrl('')}
-                      className="absolute top-2 right-2 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-rose-600 text-white shadow-sm hover:bg-rose-700"
-                      aria-label="Hapus foto"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ) : (
-                  <label className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-violet-300 bg-violet-50/40 p-4 text-center transition hover:border-violet-500 hover:bg-violet-50">
-                    <ImagePlus className="h-8 w-8 text-violet-600" />
-                    <span className="text-xs font-bold text-violet-900">
-                      Pilih Foto Barang
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      Format JPG atau PNG (maksimal 2 MB)
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={handlePhotoChange}
-                      className="sr-only"
-                    />
-                  </label>
-                )}
-                {photoError && (
-                  <p className="mt-1.5 text-xs font-semibold text-rose-600">{photoError}</p>
-                )}
+                <PhotoCapturePicker
+                  value={photoUrl}
+                  onChange={setPhotoUrl}
+                  accent="violet"
+                  layout="stacked"
+                  allowClear
+                  cameraTitle="Ambil Foto Barang dengan Kamera"
+                  emptyLabel="Belum ada foto barang temuan"
+                  previewCaption="Foto wajib (JPG/PNG). Foto kamera HP di atas 2 MB otomatis dikompresi sebelum dikirim."
+                />
               </div>
 
               <div className="space-y-4 md:col-span-7">
@@ -651,7 +603,7 @@ export const ReportFoundItemPage: React.FC = () => {
               <label className="mb-2 block text-xs font-bold text-slate-700">
                 Pilih Pos Tujuan Penyerahan Barang *
               </label>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-3">
                 {locations.map((loc) => {
                   const active = destinationLocationId === loc.id;
                   return (

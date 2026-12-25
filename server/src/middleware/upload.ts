@@ -19,7 +19,7 @@ const storage = multer.diskStorage({
   },
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase();
-    const safeExt = ['.jpg', '.jpeg', '.png', '.webp'].includes(ext) ? ext : '.png';
+    const safeExt = ['.jpg', '.jpeg', '.png'].includes(ext) ? ext : '.jpg';
     const rand = crypto.randomBytes(6).toString('hex');
     cb(null, `img-${Date.now()}-${rand}${safeExt}`);
   },
@@ -31,9 +31,9 @@ export const imageUpload = multer({
     fileSize: 2 * 1024 * 1024,
   },
   fileFilter: (_req, file, cb) => {
-    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    const allowed = ['image/jpeg', 'image/png'];
     if (!allowed.includes(file.mimetype)) {
-      cb(new Error('Format foto harus JPG, PNG, atau WEBP.'));
+      cb(new Error('Format foto harus JPG atau PNG.'));
       return;
     }
     cb(null, true);
@@ -46,9 +46,9 @@ export function persistImageIfDataUrl(foto: string): string {
     return clean;
   }
 
-  const match = clean.match(/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/i);
+  const match = clean.match(/^data:image\/(png|jpeg|jpg);base64,(.+)$/i);
   if (!match) {
-    throw new Error('Format foto harus JPG, PNG, atau WEBP.');
+    throw new Error('Format foto harus JPG atau PNG.');
   }
 
   const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();

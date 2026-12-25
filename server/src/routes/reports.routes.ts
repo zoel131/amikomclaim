@@ -7,12 +7,41 @@ import {
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
 import { persistImageIfDataUrl } from '../middleware/upload.js';
+import { INVALID_LOCATION_ERROR, isAllowedLocationId } from '../utils/locations.js';
 import { mapFoundReportRow, mapItemRow, toMySqlDateTime } from '../utils/serializers.js';
 
 const router = Router();
 
 function normalizeContact(value: string): string {
   return value.trim().toLowerCase().replace(/[\s\-()]/g, '');
+}
+
+function validateOptionalPhone(raw: string): {
+  valid: boolean;
+  normalized: string | null;
+  error?: string;
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { valid: true, normalized: null };
+  }
+  if (!/^[+\d\s\-()]+$/.test(trimmed)) {
+    return {
+      valid: false,
+      normalized: null,
+      error: 'Format nomor WhatsApp tidak valid (gunakan awalan 08... atau +62..., 8–15 digit).',
+    };
+  }
+  const digits = trimmed.replace(/\D/g, '');
+  const validPrefix = digits.startsWith('0') || digits.startsWith('62');
+  if (digits.length < 8 || digits.length > 15 || !validPrefix) {
+    return {
+      valid: false,
+      normalized: null,
+      error: 'Format nomor WhatsApp tidak valid (gunakan awalan 08... atau +62..., 8–15 digit).',
+    };
+  }
+  return { valid: true, normalized: trimmed };
 }
 
 async function fetchReportWithHistory(reportId: string) {
@@ -163,7 +192,9 @@ router.post('/track', async (req, res) => {
     }
 
     const rep = rows[0];
-    const phoneMatch = normalizeContact(String(rep.reporter_phone ?? '')) === contact;
+    const phoneMatch =
+      Boolean(rep.reporter_phone) &&
+      normalizeContact(String(rep.reporter_phone)) === contact;
     const emailMatch =
       Boolean(rep.reporter_email) &&
       normalizeContact(String(rep.reporter_email ?? '')) === contact;
@@ -251,9 +282,7 @@ router.post('/', async (req, res) => {
       : req.body?.reporterNim
         ? String(req.body.reporterNim).trim()
         : null;
-    const reporterPhone = currentUser
-      ? String(req.body?.reporterPhone ?? currentUser.noTelepon ?? '').trim()
-      : String(req.body?.reporterPhone ?? '').trim();
+    const reporterPhoneRaw = String(req.body?.reporterPhone ?? '').trim();
     const reporterEmail = currentUser
       ? currentUser.email
       : req.body?.reporterEmail
@@ -272,13 +301,12 @@ router.post('/', async (req, res) => {
       res.status(400).json({ ok: false, error: 'Nama lengkap pelapor wajib diisi.' });
       return;
     }
-    if (!reporterPhone || reporterPhone.replace(/\D/g, '').length < 8) {
-      res.status(400).json({
-        ok: false,
-        error: 'Nomor WhatsApp / kontak aktif wajib diisi dengan benar (minimal 8 digit).',
-      });
+    const phoneValidation = validateOptionalPhone(reporterPhoneRaw);
+    if (!phoneValidation.valid) {
+      res.status(400).json({ ok: false, error: phoneValidation.error });
       return;
     }
+    const reporterPhone = phoneValidation.normalized;
     if (
       !itemName ||
       !categoryId ||
@@ -291,6 +319,10 @@ router.post('/', async (req, res) => {
         ok: false,
         error: 'Lengkapi seluruh informasi barang, penemuan, dan Pos tujuan penyerahan.',
       });
+      return;
+    }
+    if (!isAllowedLocationId(destinationLocationId)) {
+      res.status(400).json({ ok: false, error: INVALID_LOCATION_ERROR });
       return;
     }
 
@@ -333,10 +365,11 @@ router.post('/', async (req, res) => {
       `SELECT id FROM found_item_reports
        WHERE LOWER(item_name) = LOWER(?)
          AND destination_location_id = ?
-         AND reporter_phone = ?
+         AND LOWER(reporter_name) = LOWER(?)
+         AND COALESCE(reporter_phone, '') = ?
          AND created_at >= (NOW() - INTERVAL 2 MINUTE)
        LIMIT 1`,
-      [itemName, destinationLocationId, reporterPhone]
+      [itemName, destinationLocationId, reporterName, reporterPhone ?? '']
     );
     if (dupRows.length > 0) {
       res.status(409).json({

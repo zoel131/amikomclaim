@@ -36,7 +36,7 @@ export interface SafeUserDto {
   noTelepon: string;
   peran: 'mahasiswa' | 'petugas' | 'admin';
   aktif: boolean;
-  titikPengambilanId?: 'upt-lab' | 'ruang-pengajaran' | 'ruang-satpam' | 'ruang-parkir';
+  titikPengambilanId?: 'pos-satpam' | 'ruang-pengajaran' | 'upt-lab';
   authProvider?: 'local' | 'google';
   googleSub?: string;
   profilLengkap?: boolean;
@@ -169,7 +169,7 @@ export function mapFoundReportRow(row: RowDataPacket, historyRows: RowDataPacket
     guestSessionId: row.guest_session_id || undefined,
     reporterName: row.reporter_name,
     reporterNim: row.reporter_nim || undefined,
-    reporterPhone: row.reporter_phone,
+    reporterPhone: row.reporter_phone || '',
     reporterEmail: row.reporter_email || undefined,
     itemName: row.item_name,
     categoryId: row.category_id,
