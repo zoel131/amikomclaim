@@ -350,10 +350,10 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
   const myPosName = officerPos ? getLocationById(officerPos).nama : 'Semua Pos';
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full min-w-0 max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Header Petugas Pos */}
       <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 md:flex-row md:items-center">
-        <div>
+        <div className="min-w-0 break-words">
           <div className="inline-flex items-center gap-2 rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-900">
             <ClipboardCheck className="h-3.5 w-3.5" />
             Portal Petugas Pos • {myPosName}
@@ -410,7 +410,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
       </div>
 
       {/* Layout Sidebar + Konten */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-12">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
         <aside className="min-w-0 lg:col-span-3">
           <nav className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 lg:flex-col">
             {[
@@ -503,8 +503,8 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
           {/* TAB 1: RINGKASAN */}
           {tab === 'ringkasan' && (
             <>
-              <div className="grid gap-4 sm:grid-cols-4">
-                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-2xs">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+                <div className="min-w-0 rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-2xs">
                   <p className="text-xs font-bold tracking-wider text-amber-900 uppercase">
                     Klaim Belum Dibaca
                   </p>
@@ -516,7 +516,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                   <p className="text-xs font-bold tracking-wider text-slate-500 uppercase">
                     Total Temuan Pos
                   </p>
@@ -526,7 +526,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                   <p className="mt-1 text-xs text-slate-500">Barang tercatat di pos Anda</p>
                 </div>
 
-                <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-5 shadow-2xs">
+                <div className="min-w-0 rounded-2xl border border-violet-200 bg-violet-50/70 p-5 shadow-2xs">
                   <p className="text-xs font-bold tracking-wider text-violet-800 uppercase">
                     Masih Tersimpan
                   </p>
@@ -536,7 +536,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                   <p className="mt-1 text-xs text-violet-700">Siap diverifikasi &amp; diambil</p>
                 </div>
 
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-2xs">
+                <div className="min-w-0 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-2xs">
                   <p className="text-xs font-bold tracking-wider text-emerald-800 uppercase">
                     Sudah Diambil
                   </p>
@@ -547,16 +547,16 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                 </div>
               </div>
 
-              <div className="grid gap-6 xl:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-base font-extrabold text-slate-900">
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                <div className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+                  <div className="flex items-start justify-between gap-3 sm:items-center">
+                    <h2 className="min-w-0 flex-1 break-words text-base font-extrabold leading-snug text-slate-900">
                       Barang Temuan Terbaru ({myPosName})
                     </h2>
                     <button
                       type="button"
                       onClick={() => setTab('kelola')}
-                      className="text-xs font-bold text-violet-700 hover:underline"
+                      className="shrink-0 whitespace-nowrap text-xs font-bold text-violet-700 hover:underline"
                     >
                       Kelola Semua
                     </button>
@@ -565,42 +565,44 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                     {latestFound.map((item) => (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between gap-3 py-3"
+                        className="flex min-w-0 flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
                           <img
                             src={item.foto}
                             alt={item.namaBarang}
                             className="h-11 w-11 shrink-0 rounded-xl object-cover"
                           />
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-bold text-slate-900">
                               {item.namaBarang}
                             </p>
-                            <p className="text-xs text-slate-500">
+                            <p className="truncate text-xs text-slate-500 sm:whitespace-normal">
                               {getLocationById(item.titikPengambilanId).nama} •{' '}
                               {formatTanggalIndonesia(item.tanggalDitemukan)}
                             </p>
                           </div>
                         </div>
-                        <StatusBadge
-                          status={item.status}
-                          locationName={getLocationById(item.titikPengambilanId).nama}
-                        />
+                        <div className="min-w-0 self-start pl-14 sm:shrink-0 sm:self-center sm:pl-0">
+                          <StatusBadge
+                            status={item.status}
+                            locationName={getLocationById(item.titikPengambilanId).nama}
+                          />
+                        </div>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-base font-extrabold text-slate-900">
+                <div className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+                  <div className="flex items-start justify-between gap-3 sm:items-center">
+                    <h2 className="min-w-0 flex-1 break-words text-base font-extrabold leading-snug text-slate-900">
                       Aktivitas Klaim &amp; Penyerahan
                     </h2>
                     <button
                       type="button"
                       onClick={() => setRoute('sudah-diambil')}
-                      className="text-xs font-bold text-emerald-700 hover:underline"
+                      className="shrink-0 whitespace-nowrap text-xs font-bold text-emerald-700 hover:underline"
                     >
                       Lihat Arsip
                     </button>
@@ -610,17 +612,19 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                     {recentHandoverLogs.map((log) => (
                       <div
                         key={log.id}
-                        className="rounded-xl border border-slate-100 bg-slate-50 p-3"
+                        className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-violet-800">
+                        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                          <span className="min-w-0 break-words text-xs font-bold text-violet-800">
                             {log.aksi}
                           </span>
-                          <span className="text-[11px] text-slate-400">
+                          <span className="shrink-0 text-[11px] text-slate-400">
                             {formatTanggalWaktuIndonesia(log.waktu)}
                           </span>
                         </div>
-                        <p className="mt-1 text-xs text-slate-700">{log.detail}</p>
+                        <p className="mt-1 break-words text-xs leading-relaxed text-slate-700">
+                          {log.detail}
+                        </p>
                       </div>
                     ))}
                   </div>
@@ -638,9 +642,9 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                   description={`Belum ada User yang mengajukan klaim barang pada pos ${myPosName}.`}
                 />
               ) : (
-                <div className="grid gap-5 lg:grid-cols-12">
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                   {/* Daftar Klaim */}
-                  <div className="space-y-2.5 lg:col-span-5">
+                  <div className="min-w-0 space-y-2.5 lg:col-span-5">
                     {posClaims.map((klm) => {
                       const item = items.find((i) => i.id === klm.barangId);
                       const isSelected = activeClaim?.id === klm.id;
@@ -911,8 +915,8 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                   description="Laporan penemuan yang ditujukan ke pos penugasan Anda akan muncul di sini."
                 />
               ) : (
-                <div className="grid gap-5 lg:grid-cols-12">
-                  <div className="space-y-2.5 lg:col-span-5">
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                  <div className="min-w-0 space-y-2.5 lg:col-span-5">
                     {posReports.map((rep) => {
                       const isActive = activeReport?.id === rep.id;
                       return (
@@ -957,9 +961,9 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                     })}
                   </div>
 
-                  <div className="lg:col-span-7">
+                  <div className="min-w-0 lg:col-span-7">
                     {activeReport && (
-                      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                      <div className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
                         <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
                           <div>
                             <div className="flex flex-wrap items-center gap-2">

@@ -52,17 +52,17 @@ const AppShell: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen w-full flex-col bg-slate-50 text-slate-900">
       <Navbar
         onSelectOfficerClaim={(klaimId) => {
           setSelectedOfficerClaimId(klaimId);
         }}
       />
-      <div className="flex-1">{renderPage()}</div>
+      <div className="w-full min-w-0 flex-1">{renderPage()}</div>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 pt-6 pb-24 text-xs text-slate-500 sm:flex-row sm:items-center sm:px-6 sm:py-6 sm:pr-44 lg:px-8 lg:pr-48">
-          <div>
+      <footer className="w-full border-t border-slate-200 bg-white">
+        <div className="mx-auto flex w-full max-w-7xl flex-col items-start justify-between gap-4 px-4 pt-6 pb-24 text-xs text-slate-500 sm:flex-row sm:items-center sm:px-6 sm:py-6 sm:pr-44 lg:px-8 lg:pr-48">
+          <div className="min-w-0 break-words">
             <p className="font-bold text-slate-800">
               AmikomClaim — Pusat Informasi Barang Hilang &amp; Temuan
             </p>
