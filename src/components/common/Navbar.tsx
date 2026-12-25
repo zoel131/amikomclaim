@@ -147,7 +147,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
         ? !currentUser
         : currentUser?.peran === role &&
           (!lokasiId || currentUser.titikPengambilanId === lokasiId);
-    return `rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+    return `shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition sm:px-2.5 sm:py-1 ${
       active
         ? 'bg-amber-400 text-slate-950 shadow-xs'
         : 'bg-white/15 text-white hover:bg-white/25'
@@ -173,7 +173,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
             <span className="mr-1 hidden text-violet-200 sm:inline">Mode Uji:</span>
             <button
               type="button"
@@ -220,7 +220,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="ml-1 inline-flex items-center gap-1 rounded-lg border border-white/20 px-2.5 py-1 text-xs font-medium text-violet-100 transition hover:bg-white/15"
+              className="ml-1 inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-white/20 px-3 py-2 text-xs font-medium text-violet-100 transition hover:bg-white/15 sm:px-2.5 sm:py-1"
               title="Kembalikan seluruh data ke kondisi awal demo"
             >
               <RotateCcw className="h-3 w-3" />
@@ -524,7 +524,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
               <button
                 type="button"
                 onClick={() => handleNavigate('petugas')}
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-700"
+                className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 text-slate-700 sm:h-9 sm:w-9"
                 aria-label="Buka notifikasi pos"
               >
                 <Bell className="h-4 w-4" />
@@ -539,7 +539,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
               <button
                 type="button"
                 onClick={() => handleNavigate('admin')}
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-700"
+                className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 text-slate-700 sm:h-9 sm:w-9"
                 aria-label="Buka notifikasi admin"
               >
                 <Bell className="h-4 w-4" />
@@ -553,7 +553,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
-              className="inline-flex items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-700 hover:bg-slate-100"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-700 hover:bg-slate-100 sm:h-auto sm:w-auto"
               aria-label="Buka menu navigasi"
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}

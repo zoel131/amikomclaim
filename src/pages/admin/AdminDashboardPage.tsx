@@ -336,7 +336,7 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Layout Sidebar + Konten */}
       <div className="mt-6 grid gap-6 lg:grid-cols-12">
-        <aside className="lg:col-span-3">
+        <aside className="min-w-0 lg:col-span-3">
           <nav className="flex gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 lg:flex-col">
             {[
               {
@@ -393,7 +393,7 @@ export const AdminDashboardPage: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`flex shrink-0 items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition ${
+                  className={`flex shrink-0 items-center justify-between gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition lg:whitespace-normal ${
                     active
                       ? 'bg-violet-700 text-white shadow-xs'
                       : 'text-slate-700 hover:bg-slate-100'
@@ -418,7 +418,7 @@ export const AdminDashboardPage: React.FC = () => {
           </nav>
         </aside>
 
-        <main className="space-y-6 lg:col-span-9">
+        <main className="min-w-0 space-y-6 lg:col-span-9">
           {/* TAB 1: STATISTIK */}
           {tab === 'statistik' && (
             <>
@@ -848,7 +848,10 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
               ) : (
                 <>
-                  <div className="mt-4 overflow-x-auto">
+                  <p className="mt-4 text-[11px] font-medium text-slate-500 sm:hidden">
+                    Geser tabel ke samping untuk melihat semua kolom →
+                  </p>
+                  <div className="mobile-table-scroll mt-1.5 w-full overflow-x-auto sm:mt-4">
                     <table className="w-full min-w-[720px] border-collapse text-left text-sm">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 uppercase">
@@ -994,7 +997,10 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
               ) : (
                 <>
-                  <div className="mt-4 overflow-x-auto">
+                  <p className="mt-4 text-[11px] font-medium text-slate-500 sm:hidden">
+                    Geser tabel ke samping untuk melihat semua kolom →
+                  </p>
+                  <div className="mobile-table-scroll mt-1.5 w-full overflow-x-auto sm:mt-4">
                     <table className="w-full min-w-[720px] border-collapse text-left text-sm">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 uppercase">
@@ -1137,7 +1143,10 @@ export const AdminDashboardPage: React.FC = () => {
                 </select>
               </div>
 
-              <div className="mt-4 overflow-x-auto">
+              <p className="mt-4 text-[11px] font-medium text-slate-500 sm:hidden">
+                Geser tabel ke samping untuk melihat semua kolom →
+              </p>
+              <div className="mobile-table-scroll mt-1.5 w-full overflow-x-auto sm:mt-4">
                 <table className="w-full min-w-[740px] border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 uppercase">
@@ -1539,7 +1548,7 @@ export const AdminDashboardPage: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs">
           <form
             onSubmit={handleAddOfficer}
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+            className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
@@ -1551,7 +1560,8 @@ export const AdminDashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setOfficerModalOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 sm:h-auto sm:w-auto sm:p-1"
+                aria-label="Tutup modal"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1634,7 +1644,7 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={() => setOfficerModalOpen(false)}

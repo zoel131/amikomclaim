@@ -56,7 +56,7 @@ export const ArchiveDetailModal: React.FC<ArchiveDetailModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 sm:h-auto sm:w-auto"
             aria-label="Tutup detail arsip"
           >
             <X className="h-5 w-5" />

@@ -182,12 +182,16 @@ export const GlobalChatWidget: React.FC = () => {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-3 bottom-4 z-[55] flex flex-col items-end gap-3 sm:inset-x-auto sm:right-6 sm:bottom-5">
+    <div
+      className={`pointer-events-none fixed inset-x-3 bottom-4 flex flex-col items-end gap-3 sm:inset-x-auto sm:right-6 sm:bottom-5 ${
+        globalChatOpen && !isAdmin ? 'z-[55]' : 'z-40'
+      }`}
+    >
       {/* Drawer Chat Administrator (untuk Pengunjung Publik & User Login) */}
       {globalChatOpen && !isAdmin && (
         <section
           aria-label="Chat Administrator AmikomClaim"
-          className="pointer-events-auto flex max-h-[78vh] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:w-[400px]"
+          className="pointer-events-auto flex max-h-[78dvh] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-[78vh] sm:w-[400px]"
         >
           {/* Header */}
           <div className="flex shrink-0 items-center justify-between gap-2 bg-gradient-to-r from-amikom-950 to-violet-700 px-4 py-3 text-white">
@@ -209,7 +213,7 @@ export const GlobalChatWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={refreshStateFromStorage}
-                className="rounded-lg p-1.5 text-violet-100 transition hover:bg-white/15 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-violet-100 transition hover:bg-white/15 hover:text-white sm:h-auto sm:w-auto sm:p-1.5"
                 title="Segarkan pesan terbaru"
                 aria-label="Segarkan pesan"
               >
@@ -218,7 +222,7 @@ export const GlobalChatWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setGlobalChatOpen(false)}
-                className="rounded-lg p-1.5 text-violet-100 transition hover:bg-white/15 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-violet-100 transition hover:bg-white/15 hover:text-white sm:h-auto sm:w-auto sm:p-1.5"
                 aria-label="Tutup chat umum"
               >
                 <X className="h-4 w-4" />
@@ -456,7 +460,7 @@ export const GlobalChatWidget: React.FC = () => {
       <button
         type="button"
         onClick={handleLauncherClick}
-        className="pointer-events-auto relative inline-flex items-center gap-2 rounded-full bg-violet-700 px-4 py-2.5 text-sm font-bold text-white shadow-xl ring-2 ring-white transition hover:bg-violet-800"
+        className="pointer-events-auto relative inline-flex min-h-[44px] items-center gap-2 rounded-full bg-violet-700 px-4 py-2.5 text-sm font-bold text-white shadow-xl ring-2 ring-white transition hover:bg-violet-800 sm:min-h-0"
         aria-label={
           isAdmin ? 'Buka Inbox Chat Administrator' : 'Buka Chat Administrator'
         }
