@@ -17,9 +17,9 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   if (status === 'Sudah Diambil') {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 rounded-full font-semibold bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 ${padding}`}
+        className={`inline-flex max-w-full items-center gap-1.5 rounded-full font-semibold bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 ${padding}`}
       >
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
         Sudah Diambil
       </span>
     );
@@ -28,9 +28,9 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   if (status === 'Disembunyikan') {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 rounded-full font-semibold bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20 ${padding}`}
+        className={`inline-flex max-w-full items-center gap-1.5 rounded-full font-semibold bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20 ${padding}`}
       >
-        <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
         Disembunyikan
       </span>
     );
@@ -38,10 +38,10 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full font-semibold bg-violet-50 text-violet-800 ring-1 ring-inset ring-violet-700/20 ${padding}`}
+      className={`inline-flex max-w-full items-center gap-1.5 rounded-full font-semibold bg-violet-50 text-violet-800 ring-1 ring-inset ring-violet-700/20 ${padding}`}
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-violet-600" />
-      {locationName ? `Tersimpan di ${locationName}` : 'Tersimpan di Pos'}
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-violet-600" />
+      <span className="break-words">{locationName ? `Tersimpan di ${locationName}` : 'Tersimpan di Pos'}</span>
     </span>
   );
 };

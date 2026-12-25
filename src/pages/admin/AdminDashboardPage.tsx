@@ -307,10 +307,10 @@ export const AdminDashboardPage: React.FC = () => {
   );
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full min-w-0 max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Header Admin */}
       <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 md:flex-row md:items-center">
-        <div>
+        <div className="min-w-0 break-words">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-900">
             <ShieldCheck className="h-3.5 w-3.5" />
             Administrator Sistem
@@ -335,7 +335,7 @@ export const AdminDashboardPage: React.FC = () => {
       </div>
 
       {/* Layout Sidebar + Konten */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-12">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
         <aside className="min-w-0 lg:col-span-3">
           <nav className="flex gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 lg:flex-col">
             {[
@@ -422,8 +422,8 @@ export const AdminDashboardPage: React.FC = () => {
           {/* TAB 1: STATISTIK */}
           {tab === 'statistik' && (
             <>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                   <p className="text-xs font-bold text-slate-500 uppercase">
                     Total Barang Temuan
                   </p>
@@ -431,7 +431,7 @@ export const AdminDashboardPage: React.FC = () => {
                     {totalBarang}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-5 shadow-2xs">
+                <div className="min-w-0 rounded-2xl border border-violet-200 bg-violet-50/70 p-5 shadow-2xs">
                   <p className="text-xs font-bold text-violet-800 uppercase">
                     Barang Tersedia
                   </p>
@@ -439,7 +439,7 @@ export const AdminDashboardPage: React.FC = () => {
                     {barangTersedia}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-2xs">
+                <div className="min-w-0 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-2xs">
                   <p className="text-xs font-bold text-emerald-800 uppercase">
                     Barang Sudah Diambil
                   </p>
@@ -447,7 +447,7 @@ export const AdminDashboardPage: React.FC = () => {
                     {barangDiambil}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-2xs">
+                <div className="min-w-0 rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-2xs">
                   <p className="text-xs font-bold text-amber-900 uppercase">
                     Petugas Pos Aktif
                   </p>
@@ -457,8 +457,8 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                   <p className="text-xs font-bold text-slate-500 uppercase">
                     Total Pengajuan Klaim
                   </p>
@@ -469,7 +469,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setTab('laporan')}
-                  className="rounded-2xl border border-violet-200 bg-white p-5 text-left shadow-2xs transition hover:border-violet-400"
+                  className="min-w-0 rounded-2xl border border-violet-200 bg-white p-5 text-left shadow-2xs transition hover:border-violet-400"
                 >
                   <p className="text-xs font-bold text-violet-800 uppercase">
                     Laporan Penemuan Masuk
@@ -484,7 +484,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setTab('chat')}
-                  className="rounded-2xl border border-rose-200 bg-rose-50/50 p-5 text-left shadow-2xs transition hover:border-rose-400"
+                  className="min-w-0 rounded-2xl border border-rose-200 bg-rose-50/50 p-5 text-left shadow-2xs transition hover:border-rose-400"
                 >
                   <p className="text-xs font-bold text-rose-800 uppercase">
                     Chat Belum Dibalas
@@ -498,9 +498,9 @@ export const AdminDashboardPage: React.FC = () => {
                 </button>
               </div>
 
-              <div className="grid gap-6 md:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-                  <h2 className="text-base font-extrabold text-slate-900">
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <div className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+                  <h2 className="break-words text-base font-extrabold leading-snug text-slate-900">
                     Distribusi Barang di 3 Lokasi Resmi
                   </h2>
                   <div className="mt-4 space-y-3">
@@ -515,15 +515,17 @@ export const AdminDashboardPage: React.FC = () => {
                       return (
                         <div
                           key={loc.id}
-                          className="rounded-xl border border-slate-100 bg-slate-50 p-3.5"
+                          className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3.5"
                         >
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="font-bold text-slate-900">{loc.nama}</span>
-                            <span className="text-xs font-semibold text-slate-600">
+                          <div className="flex flex-col gap-0.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                            <span className="min-w-0 break-words font-bold text-slate-900">
+                              {loc.nama}
+                            </span>
+                            <span className="shrink-0 text-xs font-semibold text-slate-600">
                               {stored} tersedia • {taken} diambil
                             </span>
                           </div>
-                          <p className="mt-0.5 text-xs text-slate-500">
+                          <p className="mt-0.5 break-words text-xs text-slate-500">
                             {loc.jamOperasional}
                           </p>
                         </div>
@@ -532,15 +534,15 @@ export const AdminDashboardPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-base font-extrabold text-slate-900">
+                <div className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+                  <div className="flex items-start justify-between gap-3 sm:items-center">
+                    <h2 className="min-w-0 flex-1 break-words text-base font-extrabold leading-snug text-slate-900">
                       Riwayat Aktivitas Terbaru
                     </h2>
                     <button
                       type="button"
                       onClick={() => setTab('aktivitas')}
-                      className="text-xs font-bold text-violet-700 hover:underline"
+                      className="shrink-0 whitespace-nowrap text-xs font-bold text-violet-700 hover:underline"
                     >
                       Lihat Semua
                     </button>
@@ -549,15 +551,17 @@ export const AdminDashboardPage: React.FC = () => {
                     {logs.slice(0, 5).map((log) => (
                       <div
                         key={log.id}
-                        className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs"
+                        className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs"
                       >
-                        <div className="flex items-center justify-between font-bold text-slate-900">
-                          <span>{log.aksi}</span>
-                          <span className="font-normal text-slate-400">
+                        <div className="flex flex-col gap-0.5 font-bold text-slate-900 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                          <span className="min-w-0 break-words">{log.aksi}</span>
+                          <span className="shrink-0 font-normal text-slate-400">
                             {formatTanggalWaktuIndonesia(log.waktu)}
                           </span>
                         </div>
-                        <p className="mt-1 text-slate-600">{log.detail}</p>
+                        <p className="mt-1 break-words leading-relaxed text-slate-600">
+                          {log.detail}
+                        </p>
                       </div>
                     ))}
                   </div>
@@ -1517,16 +1521,20 @@ export const AdminDashboardPage: React.FC = () => {
                 {pagedLogs.slice.map((log) => (
                   <div
                     key={log.id}
-                    className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-xs"
+                    className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-xs"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-extrabold text-slate-900">{log.aksi}</span>
-                      <span className="text-slate-500">
+                    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                      <span className="min-w-0 break-words font-extrabold text-slate-900">
+                        {log.aksi}
+                      </span>
+                      <span className="shrink-0 text-slate-500">
                         {formatTanggalWaktuIndonesia(log.waktu)}
                       </span>
                     </div>
-                    <p className="mt-1 text-slate-700">{log.detail}</p>
-                    <p className="mt-1 text-[11px] font-semibold text-violet-700">
+                    <p className="mt-1 break-words leading-relaxed text-slate-700">
+                      {log.detail}
+                    </p>
+                    <p className="mt-1 break-words text-[11px] font-semibold text-violet-700">
                       Oleh: {log.aktorNama} ({log.aktorPeran})
                     </p>
                   </div>
