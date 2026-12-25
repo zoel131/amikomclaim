@@ -24,7 +24,7 @@ const GENERAL_TOPICS = [
 
 const QUICK_PROMPTS = [
   'Bagaimana cara melaporkan penemuan barang?',
-  'Di mana saja lokasi 4 pos resmi AmikomClaim?',
+  'Di mana saja lokasi 3 pos resmi AmikomClaim?',
   'Bagaimana alur klaim & pengambilan barang?',
 ];
 
@@ -231,8 +231,8 @@ export const GlobalChatWidget: React.FC = () => {
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-700" />
             <span>
               Tanya langsung kepada <strong>Administrator</strong> seputar layanan, laporan
-              penemuan, klaim, atau kendala sistem. Pesan tersimpan di browser demo (klik
-              segarkan untuk cek balasan).
+              penemuan, klaim, atau kendala sistem. Pesan tersimpan di MySQL (klik segarkan
+              untuk cek balasan).
             </span>
           </div>
 

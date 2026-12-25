@@ -13,6 +13,7 @@ import {
   ImagePlus,
   LayoutDashboard,
   MapPin,
+  MessageCircle,
   Package,
   PackageCheck,
   Search,
@@ -34,6 +35,7 @@ import {
 import {
   formatTanggalIndonesia,
   formatTanggalWaktuIndonesia,
+  formatWhatsAppUrl,
   readFileAsDataUrl,
   validateImageFile,
 } from '../../utils/validators';
@@ -475,10 +477,10 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
             })}
           </nav>
 
-          {/* Info 4 Lokasi Resmi */}
+          {/* Info 3 Lokasi Resmi */}
           <div className="mt-4 hidden rounded-2xl border border-slate-200 bg-white p-4 lg:block">
             <p className="text-xs font-bold tracking-wider text-slate-500 uppercase">
-              4 Lokasi Pos Resmi
+              3 Lokasi Pos Resmi
             </p>
             <ul className="mt-2.5 space-y-2 text-xs text-slate-700">
               {locations.map((loc) => (
@@ -1013,9 +1015,28 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                               <p className="text-[11px] text-slate-500">
                                 Kontak / WhatsApp
                               </p>
-                              <p className="font-bold text-slate-900">
-                                {activeReport.reporterPhone}
-                              </p>
+                              {(() => {
+                                const phone = activeReport.reporterPhone?.trim() ?? '';
+                                const waUrl = formatWhatsAppUrl(phone);
+                                return phone ? (
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                                    <p className="font-bold text-slate-900">{phone}</p>
+                                    {waUrl && (
+                                      <a
+                                        href={waUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+                                      >
+                                        <MessageCircle className="h-3 w-3" />
+                                        WhatsApp
+                                      </a>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <p className="font-bold text-slate-500">-</p>
+                                );
+                              })()}
                             </div>
                             {activeReport.reporterEmail && (
                               <div>
@@ -1234,7 +1255,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Lokasi Pengumpulan (4 Pos Resmi) *
+                        Lokasi Pengumpulan (3 Pos Resmi) *
                       </label>
                       <select
                         value={titikPengambilanId}
@@ -1343,7 +1364,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
                   }
                   className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-violet-500 focus:bg-white focus:outline-none"
                 >
-                  <option value="semua">Semua Lokasi (4 Pos)</option>
+                  <option value="semua">Semua Lokasi (3 Pos)</option>
                   {locations.map((l) => (
                     <option key={l.id} value={l.id}>
                       {l.nama}
@@ -1911,7 +1932,7 @@ export const OfficerDashboardPage: React.FC<OfficerDashboardPageProps> = ({
 
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Lokasi Pos (4 Pos Resmi)
+                    Lokasi Pos (3 Pos Resmi)
                   </label>
                   <select
                     value={editPos}

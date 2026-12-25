@@ -30,6 +30,23 @@ import {
   INITIAL_USERS,
   OFFICIAL_LOCATIONS,
 } from '../data/seedData';
+import { validateOptionalPhone } from '../utils/validators';
+
+const ALLOWED_LOCATION_IDS: readonly LokasiId[] = [
+  'pos-satpam',
+  'ruang-pengajaran',
+  'upt-lab',
+];
+
+function isAllowedLocationId(id: string): id is LokasiId {
+  return (ALLOWED_LOCATION_IDS as readonly string[]).includes(id);
+}
+
+function normalizeLegacyLocationId(id: unknown): LokasiId {
+  const s = String(id ?? '');
+  if (s === 'ruang-pengajaran' || s === 'upt-lab' || s === 'pos-satpam') return s;
+  return 'pos-satpam';
+}
 
 const STORAGE_KEY = 'amikomclaim_state_v4';
 const LEGACY_STORAGE_KEY = 'amikomclaim_state_v3';
@@ -101,16 +118,54 @@ function loadInitialState(): PersistedState {
         Array.isArray(parsed.categories) &&
         Array.isArray(parsed.users) &&
         Array.isArray(parsed.locations) &&
-        parsed.locations.length === 4 &&
         Array.isArray(parsed.claims) &&
         Array.isArray(parsed.conversations)
       ) {
+        const normalizedItems = parsed.items.map((it) => ({
+          ...it,
+          titikPengambilanId: normalizeLegacyLocationId(it.titikPengambilanId),
+          dicatatOlehNama: String(it.dicatatOlehNama ?? '').replace(
+            '(Petugas Parkir)',
+            '(Petugas Pos Satpam)'
+          ),
+          penyerahan: it.penyerahan
+            ? {
+                ...it.penyerahan,
+                diserahkanOlehNama: String(it.penyerahan.diserahkanOlehNama ?? '').replace(
+                  '(Petugas Parkir)',
+                  '(Petugas Pos Satpam)'
+                ),
+              }
+            : undefined,
+        }));
+        const normalizedUsers = parsed.users.map((u) => ({
+          ...u,
+          nama: String(u.nama ?? '').replace('(Petugas Parkir)', '(Petugas Pos Satpam)'),
+          titikPengambilanId: u.titikPengambilanId
+            ? normalizeLegacyLocationId(u.titikPengambilanId)
+            : undefined,
+        }));
+        const normalizedReports = Array.isArray(parsed.foundReports)
+          ? parsed.foundReports.map((r) => ({
+              ...r,
+              reporterPhone: r.reporterPhone ?? '',
+              destinationLocationId: normalizeLegacyLocationId(r.destinationLocationId),
+            }))
+          : INITIAL_FOUND_REPORTS;
+        const normalizedConvs = normalizeConversations(parsed.conversations).map((c) => ({
+          ...c,
+          titikPengambilanId: c.titikPengambilanId
+            ? normalizeLegacyLocationId(c.titikPengambilanId)
+            : undefined,
+        }));
+
         return {
           ...parsed,
-          conversations: normalizeConversations(parsed.conversations),
-          foundReports: Array.isArray(parsed.foundReports)
-            ? parsed.foundReports
-            : INITIAL_FOUND_REPORTS,
+          items: normalizedItems,
+          users: normalizedUsers,
+          locations: OFFICIAL_LOCATIONS,
+          conversations: normalizedConvs,
+          foundReports: normalizedReports,
         };
       }
     }
@@ -215,7 +270,7 @@ export type AdminTab =
 export interface SubmitFoundReportInput {
   reporterName?: string;
   reporterNim?: string;
-  reporterPhone: string;
+  reporterPhone?: string;
   reporterEmail?: string;
   itemName: string;
   categoryId: string;
@@ -1148,10 +1203,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     }
     const reporterName = currentUser ? currentUser.nama : (input.reporterName ?? '').trim();
-    const reporterPhone = input.reporterPhone.trim() || currentUser?.noTelepon || '';
+    const reporterPhone = (input.reporterPhone ?? '').trim();
     if (!reporterName) return { ok: false, error: 'Nama pelapor wajib diisi.' };
-    if (reporterPhone.replace(/\D/g, '').length < 8) {
-      return { ok: false, error: 'Nomor WhatsApp aktif minimal 8 digit.' };
+    const phoneCheck = validateOptionalPhone(reporterPhone);
+    if (!phoneCheck.valid) {
+      return {
+        ok: false,
+        error: phoneCheck.error ?? 'Format nomor WhatsApp tidak valid.',
+      };
+    }
+    if (!isAllowedLocationId(input.destinationLocationId)) {
+      return {
+        ok: false,
+        error:
+          'Pilihan tempat hanya diperbolehkan: Pos Satpam, Ruang Pengajaran, atau UPT Lab.',
+      };
     }
     if (!input.photoUrl) return { ok: false, error: 'Foto barang wajib diunggah.' };
 
@@ -1160,7 +1226,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       (r) =>
         r.itemName.toLowerCase() === input.itemName.trim().toLowerCase() &&
         r.destinationLocationId === input.destinationLocationId &&
-        r.reporterPhone === reporterPhone &&
+        r.reporterName.toLowerCase() === reporterName.toLowerCase() &&
+        (r.reporterPhone ?? '') === reporterPhone &&
         nowMs - new Date(r.createdAt).getTime() < 2 * 60 * 1000
     );
     if (dup) {
@@ -1230,7 +1297,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!found) {
       return { ok: false, error: 'Laporan tidak ditemukan atau kontak tidak sesuai.' };
     }
-    const phoneOk = norm(found.reporterPhone) === targetContact;
+    const phoneOk =
+      Boolean(found.reporterPhone) && norm(found.reporterPhone!) === targetContact;
     const emailOk =
       Boolean(found.reporterEmail) && norm(found.reporterEmail!) === targetContact;
     if (!phoneOk && !emailOk) {

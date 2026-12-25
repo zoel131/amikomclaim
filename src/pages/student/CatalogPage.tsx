@@ -67,7 +67,7 @@ export const CatalogPage: React.FC = () => {
             Daftar Barang Temuan Tersedia
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Cari barang berdasarkan nama, kategori, empat lokasi resmi, atau tanggal
+            Cari barang berdasarkan nama, kategori, tiga lokasi resmi, atau tanggal
             ditemukan. Login hanya diperlukan saat menekan tombol Klaim Barang. Untuk
             pertanyaan umum, gunakan tombol Chat Umum kapan saja tanpa perlu login.
           </p>
@@ -137,7 +137,7 @@ export const CatalogPage: React.FC = () => {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Lokasi Pengumpulan (4 Pos)
+              Lokasi Pengumpulan (3 Pos)
             </label>
             <div className="relative">
               <MapPin className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -146,7 +146,7 @@ export const CatalogPage: React.FC = () => {
                 onChange={(e) => setCatalogFilters({ location: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-3 pl-9 text-sm text-slate-900 focus:border-violet-500 focus:bg-white focus:outline-none"
               >
-                <option value="semua">Semua Lokasi (4 Pos Resmi)</option>
+                <option value="semua">Semua Lokasi (3 Pos Resmi)</option>
                 {locations.map((loc) => (
                   <option key={loc.id} value={loc.id}>
                     {loc.nama}

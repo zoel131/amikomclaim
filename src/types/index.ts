@@ -1,10 +1,6 @@
 export type Role = 'mahasiswa' | 'petugas' | 'admin';
 
-export type LokasiId =
-  | 'upt-lab'
-  | 'ruang-pengajaran'
-  | 'ruang-satpam'
-  | 'ruang-parkir';
+export type LokasiId = 'pos-satpam' | 'ruang-pengajaran' | 'upt-lab';
 
 export type StatusBarang = 'Tersimpan' | 'Sudah Diambil' | 'Disembunyikan';
 
@@ -37,7 +33,7 @@ export type PageRoute =
 
 export interface TitikPengambilan {
   id: LokasiId;
-  nama: 'UPT Lab' | 'Ruang Pengajaran' | 'Ruang Satpam' | 'Ruang Parkir';
+  nama: 'Pos Satpam' | 'Ruang Pengajaran' | 'UPT Lab';
   lokasi: string;
   jamOperasional: string;
   keterangan: string;
@@ -157,7 +153,7 @@ export interface LaporanPenemuan {
   guestSessionId?: string;
   reporterName: string;
   reporterNim?: string;
-  reporterPhone: string;
+  reporterPhone?: string;
   reporterEmail?: string;
   itemName: string;
   categoryId: string;

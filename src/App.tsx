@@ -67,8 +67,8 @@ const AppShell: React.FC = () => {
               AmikomClaim — Pusat Informasi Barang Hilang &amp; Temuan
             </p>
             <p className="mt-0.5">
-              Universitas Amikom Yogyakarta • 4 Pos Resmi: UPT Lab, Ruang Pengajaran, Ruang
-              Satpam, Ruang Parkir
+              Universitas Amikom Yogyakarta • 3 Pos Resmi: Pos Satpam, Ruang Pengajaran,
+              UPT Lab
             </p>
           </div>
           <div className="flex flex-wrap gap-4 font-semibold text-slate-600">

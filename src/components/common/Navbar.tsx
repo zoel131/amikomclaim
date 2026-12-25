@@ -191,10 +191,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
             </button>
             <button
               type="button"
-              onClick={() => switchDemoRole('petugas', 'upt-lab')}
-              className={roleButtonClass('petugas', 'upt-lab')}
+              onClick={() => switchDemoRole('petugas', 'pos-satpam')}
+              className={roleButtonClass('petugas', 'pos-satpam')}
             >
-              Petugas (UPT Lab)
+              Petugas (Pos Satpam)
             </button>
             <button
               type="button"
@@ -202,6 +202,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectOfficerClaim }) => {
               className={roleButtonClass('petugas', 'ruang-pengajaran')}
             >
               Petugas (Pengajaran)
+            </button>
+            <button
+              type="button"
+              onClick={() => switchDemoRole('petugas', 'upt-lab')}
+              className={roleButtonClass('petugas', 'upt-lab')}
+            >
+              Petugas (UPT Lab)
             </button>
             <button
               type="button"

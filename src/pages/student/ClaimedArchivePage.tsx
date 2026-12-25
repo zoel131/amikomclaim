@@ -180,7 +180,7 @@ export const ClaimedArchivePage: React.FC = () => {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Lokasi Pengumpulan (4 Pos)
+              Lokasi Pengumpulan (3 Pos)
             </label>
             <div className="relative">
               <MapPin className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />

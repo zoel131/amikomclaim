@@ -136,7 +136,7 @@ export const HomePage: React.FC = () => {
                       <p className="text-sm font-bold">Jelajahi Katalog Tanpa Login</p>
                       <p className="text-xs text-violet-100">
                         Siapa pun dapat mencari dan memeriksa foto barang temuan yang didata
-                        Petugas Pos pada empat lokasi resmi.
+                        Petugas Pos pada tiga lokasi resmi.
                       </p>
                     </div>
                   </div>
@@ -293,24 +293,24 @@ export const HomePage: React.FC = () => {
         )}
       </section>
 
-      {/* Empat Lokasi Pengumpulan Barang Resmi */}
+      {/* Tiga Lokasi Pengumpulan Barang Resmi */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-800">
               <Building2 className="h-3.5 w-3.5" />
-              Tepat 4 Titik Pengumpulan Resmi
+              Tepat 3 Titik Pengumpulan Resmi
             </span>
             <h2 className="mt-3 text-xl font-extrabold text-slate-900 sm:text-2xl">
               Lokasi Pengumpulan &amp; Pengambilan Barang
             </h2>
             <p className="mt-1.5 text-sm text-slate-600">
-              Barang temuan dikelola oleh Petugas Pos pada empat pos resmi berikut. Setelah
+              Barang temuan dikelola oleh Petugas Pos pada tiga pos resmi berikut. Setelah
               klaim diverifikasi, serah terima dilakukan langsung di pos terkait.
             </p>
           </div>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {locations.map((loc, index) => {
               const count = availableItems.filter(
                 (i) => i.titikPengambilanId === loc.id

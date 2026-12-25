@@ -463,14 +463,19 @@ export const AuthPage: React.FC = () => {
                 desc: 'Ajukan klaim barang, pantau status klaim & chat dengan Petugas Pos',
               },
               {
-                role: 'Petugas Pos (UPT Lab)',
-                email: 'budi.lab@amikom.ac.id',
-                desc: 'Notifikasi klaim baru, verifikasi klaim, chat, kamera & penyerahan barang',
+                role: 'Petugas Pos (Pos Satpam)',
+                email: 'hendra.satpam@amikom.ac.id',
+                desc: 'Pos Keamanan Utama 24 jam beserta verifikasi penerimaan & penyerahan barang',
               },
               {
                 role: 'Petugas Pos (Ruang Pengajaran)',
                 email: 'siti.pengajaran@amikom.ac.id',
-                desc: 'Pos akademik Gedung 1 Lt. 1 beserta klaim & chat aktif',
+                desc: 'Pos akademik Gedung 1 Lt. 1 beserta verifikasi klaim & penyerahan barang',
+              },
+              {
+                role: 'Petugas Pos (UPT Lab)',
+                email: 'budi.lab@amikom.ac.id',
+                desc: 'Notifikasi klaim baru, verifikasi penerimaan, kamera & penyerahan barang',
               },
               {
                 role: 'Administrator Sistem',
